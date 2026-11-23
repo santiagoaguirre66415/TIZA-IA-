@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tiza.ia – Consultas</title>
+  <link rel="icon" href="/img/icono.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Poppins:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="/css/tiza.css">
+</head>
+<body class="board">
+  <header class="topbar">
+    <a class="brand" href="/app.html"><img src="/img/icono.png" alt=""> Tiza IA</a>
+    <span class="spacer"></span>
+    <span id="plan-badge" class="badge">Cargando…</span>
+    <button id="btn-plans" class="btn ghost small" type="button">Planes</button>
+    <button id="btn-doc" class="btn ghost small" type="button">Generar documento</button>
+    <a id="link-admin" class="btn ghost small" href="/admin.html" hidden>Administración</a>
+    <button id="btn-logout" class="btn small" type="button">Salir</button>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="Historial de consultas">
+      <button id="btn-new" class="btn" type="button">+ Nueva consulta</button>
+      <h2>Historial</h2>
+      <ul id="history"></ul>
+      <p id="history-empty" class="empty" hidden>Aún no tienes consultas.</p>
+    </aside>
+
+    <main class="chat">
+      <div id="banner" class="banner" hidden>
+        <span>Necesitas un plan activo para realizar consultas.</span>
+        <button id="banner-plans" class="btn small" type="button">Ver planes</button>
+      </div>
+
+      <div id="messages" aria-live="polite">
+        <div class="welcome" id="welcome">
+          <img src="/img/icono.png" alt="">
+          <h1>Orientación legal para una educación más segura</h1>
+          <p>Escribe tu consulta jurídica sobre convivencia escolar, debido proceso, manual de convivencia, protección de menores y más.</p>
+        </div>
+      </div>
+
+      <form id="composer" class="composer">
+        <label for="prompt" class="sr-only">Tu consulta</label>
+        <textarea id="prompt" rows="2" maxlength="8000" placeholder="Escribe tu consulta jurídica…" required></textarea>
+        <button id="send" class="btn" type="submit">Enviar</button>
+      </form>
+      <p class="disclaimer">Tiza IA ofrece orientación general y no reemplaza la asesoría de un abogado. Los datos de contacto y números largos se enmascaran antes de enviarse a la IA.</p>
+    </main>
+  </div>
+
+  <dialog id="plans-dialog" aria-labelledby="plans-title">
+    <h2 id="plans-title">Planes de suscripción</h2>
+    <p>Cada plan dura 30 días. El pago se procesa en la pasarela del proveedor; Tiza.ia nunca guarda datos de tu tarjeta.</p>
+    <div id="plans" class="plans"></div>
+    <div class="dialog-actions"><button class="btn ghost" type="button" data-close>Cerrar</button></div>
+  </dialog>
+
+  <dialog id="doc-dialog" aria-labelledby="doc-title">
+    <h2 id="doc-title">Generar documento jurídico</h2>
+    <p>Disponible en el Plan Avanzado. Describe el caso <strong>sin nombres ni datos personales</strong>; usa marcadores como [ESTUDIANTE].</p>
+    <form id="doc-form">
+      <label for="doc-tipo">Tipo de documento</label>
+      <select id="doc-tipo">
+        <option>Resolución rectoral</option>
+        <option>Acta de comité de convivencia</option>
+        <option>Respuesta a derecho de petición</option>
+        <option>Citación a acudiente</option>
+      </select>
+      <label for="doc-hechos">Hechos del caso</label>
+      <textarea id="doc-hechos" rows="6" maxlength="8000" required></textarea>
+      <p id="doc-msg" class="msg" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="btn ghost" type="button" data-close>Cancelar</button>
+        <button id="doc-submit" class="btn" type="submit">Generar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

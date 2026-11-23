@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: tiza-ia
+  datasource:
+    # Por defecto H2 en archivo (gratis, sin instalar nada). En producción: DB_URL=jdbc:postgresql://...
+    url: ${DB_URL:jdbc:h2:file:./data/tizadb;AUTO_SERVER=TRUE}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  jackson:
+    default-property-inclusion: non_null
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+tiza:
+  public-url: ${TIZA_PUBLIC_URL:http://localhost:8080}
+  jwt:
+    secret: ${TIZA_JWT_SECRET:}          # >= 32 caracteres. Si se omite se genera uno local en ./data
+    expiration-minutes: 120
+  crypto:
+    master-key: ${TIZA_ENC_KEY:}         # Base64 de 32 bytes. Si se omite se genera uno local en ./data
+  gemini:
+    api-key: ${GEMINI_API_KEY:}          # Google AI Studio
+    model: ${GEMINI_MODEL:gemini-2.5-flash}
+  stripe:
+    secret-key: ${STRIPE_SECRET_KEY:}    # sk_test_... ; vacío = pasarela simulada (solo desarrollo)
+  admin:
+    email: ${TIZA_ADMIN_EMAIL:admin@tiza.local}
+    password: ${TIZA_ADMIN_PASSWORD:}

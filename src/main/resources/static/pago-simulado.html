@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tiza.ia – Pasarela simulada</title>
+  <link rel="icon" href="/img/icono.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Poppins:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="/css/tiza.css">
+</head>
+<body class="board">
+  <main class="auth">
+    <section class="auth-card">
+      <h1>Pasarela de pago simulada</h1>
+      <p>Esta pantalla reemplaza a Stripe/PSE <strong>solo en desarrollo</strong>. No se ingresa ni se guarda ningún dato de tarjeta.</p>
+      <p id="detalle" class="badge"></p>
+      <button id="pagar" class="btn" type="button">Simular pago exitoso</button>
+      <p></p>
+      <button id="cancelar" class="btn ghost" type="button">Cancelar</button>
+      <p id="msg" class="msg" role="alert"></p>
+    </section>
+  </main>
+  <script type="module" src="/js/pago-simulado.js"></script>
+</body>
+</html>

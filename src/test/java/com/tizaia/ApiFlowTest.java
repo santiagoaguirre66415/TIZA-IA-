@@ -1,0 +1,121 @@
+package com.tizaia;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tizaia.ai.GeminiClient;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:tiza-test;DB_CLOSE_DELAY=-1",
+        "tiza.jwt.secret=una-clave-jwt-de-prueba-de-al-menos-32-caracteres",
+        "tiza.crypto.master-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "tiza.admin.password=Admin-de-prueba-123"
+})
+@AutoConfigureMockMvc
+class ApiFlowTest {
+
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @MockitoBean GeminiClient gemini;
+
+    private String register(String email) throws Exception {
+        String body = """
+                {"name":"Rector Prueba","institution":"IE Demo","email":"%s","password":"clave-segura-1"}
+                """.formatted(email);
+        String res = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return json.readTree(res).get("token").asText();
+    }
+
+    private String uniqueEmail() { return "u" + UUID.randomUUID() + "@demo.co"; }
+
+    @Test
+    void sinTokenDevuelve401() throws Exception {
+        mvc.perform(get("/api/conversaciones")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void registroYLoginDevuelvenToken() throws Exception {
+        String email = uniqueEmail();
+        register(email);
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\",\"password\":\"clave-segura-1\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.token").isNotEmpty());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\",\"password\":\"mala\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void usuarioNormalNoAccedeAlPanelAdmin() throws Exception {
+        String token = register(uniqueEmail());
+        mvc.perform(get("/api/admin/usuarios").header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void consultaSinPlanDevuelve402() throws Exception {
+        String token = register(uniqueEmail());
+        mvc.perform(post("/api/consultas").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"prompt\":\"hola\"}"))
+                .andExpect(status().isPaymentRequired());
+    }
+
+    @Test
+    void flujoCompletoPagoSimuladoConsultaEHistorialAislado() throws Exception {
+        when(gemini.generate(anyString(), anyList())).thenReturn("Respuesta de prueba");
+
+        String tokenA = register(uniqueEmail());
+        String tokenB = register(uniqueEmail());
+
+        // Compra del plan básico (pasarela simulada) y confirmación
+        String co = mvc.perform(post("/api/pagos/checkout").header("Authorization", "Bearer " + tokenA)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"plan\":\"BASICO\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String url = json.readTree(co).get("checkoutUrl").asText();
+        String session = url.substring(url.indexOf("session=") + 8, url.indexOf("&plan"));
+        mvc.perform(post("/api/pagos/confirmar").header("Authorization", "Bearer " + tokenA)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"sessionId\":\"" + session + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.planActive").value(true));
+
+        // El usuario B no puede confirmar el pago de A
+        mvc.perform(post("/api/pagos/confirmar").header("Authorization", "Bearer " + tokenB)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"sessionId\":\"" + session + "\"}"))
+                .andExpect(status().isNotFound());
+
+        // Consulta del usuario A
+        String ask = mvc.perform(post("/api/consultas").header("Authorization", "Bearer " + tokenA)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"prompt\":\"¿Puedo suspender a un estudiante?\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.answer").value("Respuesta de prueba"))
+                .andReturn().getResponse().getContentAsString();
+        long convId = json.readTree(ask).get("conversationId").asLong();
+
+        mvc.perform(get("/api/conversaciones/" + convId).header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.messages.length()").value(2));
+
+        // Aislamiento: B no ve ni la lista ni el detalle de A
+        mvc.perform(get("/api/conversaciones").header("Authorization", "Bearer " + tokenB))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/conversaciones/" + convId).header("Authorization", "Bearer " + tokenB))
+                .andExpect(status().isNotFound());
+
+        // Plan básico no puede generar documentos (RAG)
+        mvc.perform(post("/api/documentos").header("Authorization", "Bearer " + tokenA)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"tipo\":\"Resolución\",\"hechos\":\"x\"}"))
+                .andExpect(status().isForbidden());
+    }
+}

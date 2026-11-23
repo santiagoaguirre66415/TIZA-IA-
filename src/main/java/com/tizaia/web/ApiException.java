@@ -1,0 +1,13 @@
+package com.tizaia.web;
+
+/** Error de negocio con código HTTP y mensaje apto para mostrar al usuario. */
+public class ApiException extends RuntimeException {
+    private final int status;
+
+    public ApiException(int status, String message) {
+        super(message);
+        this.status = status;
+    }
+
+    public int status() { return status; }
+}

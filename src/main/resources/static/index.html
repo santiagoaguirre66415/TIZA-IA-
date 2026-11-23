@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tiza.ia – Acceso</title>
+  <link rel="icon" href="/img/icono.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Poppins:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="/css/tiza.css">
+</head>
+<body class="board">
+  <main class="auth">
+    <section class="auth-card">
+      <div class="logo-card"><img src="/img/logo.png" alt="Tiza IA – Legal App"></div>
+      <p class="tagline">Acompañamiento legal inteligente</p>
+
+      <div class="tabs" role="tablist" aria-label="Acceso">
+        <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="login-form">Ingresar</button>
+        <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="register-form">Crear cuenta</button>
+      </div>
+
+      <form id="login-form" novalidate>
+        <label for="login-email">Correo</label>
+        <input id="login-email" type="email" autocomplete="username" required>
+        <label for="login-password">Contraseña</label>
+        <input id="login-password" type="password" autocomplete="current-password" required>
+        <button class="btn" type="submit">Ingresar</button>
+      </form>
+
+      <form id="register-form" hidden novalidate>
+        <label for="reg-name">Nombre</label>
+        <input id="reg-name" type="text" autocomplete="name" maxlength="120" required>
+        <label for="reg-institution">Institución educativa</label>
+        <input id="reg-institution" type="text" maxlength="160" required>
+        <label for="reg-email">Correo</label>
+        <input id="reg-email" type="email" autocomplete="email" required>
+        <label for="reg-password">Contraseña (mínimo 8 caracteres)</label>
+        <input id="reg-password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+        <button class="btn" type="submit">Crear cuenta</button>
+      </form>
+
+      <p id="msg" class="msg" role="alert"></p>
+    </section>
+  </main>
+  <script type="module" src="/js/index.js"></script>
+</body>
+</html>
