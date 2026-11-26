@@ -27,11 +27,29 @@ public final class Dto {
     public record AuditView(Long id, Instant createdAt, Long actorId, String action, String detail, String ip) {}
 
     /** El refresh token viaja solo en una cookie HttpOnly; aquí únicamente el access token de vida corta. */
-    public record AuthResponse(String token, UserView user) {}
+    /**
+     * Normal: {token, user}. Con la verificación en dos pasos activa, la contraseña correcta devuelve solo
+     * {twoFactorRequired: true, challenge} y la sesión se abre al canjear el desafío con el código.
+     */
+    public record AuthResponse(String token, UserView user, Boolean twoFactorRequired, String challenge) {
+        public AuthResponse(String token, UserView user) { this(token, user, null, null); }
+    }
+
+    public record TwoFactorVerifyRequest(@NotBlank String challenge, @NotBlank @Size(max = 40) String code) {}
+
+    public record TwoFactorEnableRequest(@NotBlank @Size(max = 40) String code) {}
+
+    public record TwoFactorDisableRequest(@NotBlank @Size(max = 200) String password, @NotBlank @Size(max = 40) String code) {}
+
+    public record TwoFactorSetupView(String secret, String otpauthUrl, String qr) {}
+
+    public record RecoveryCodesView(List<String> codes) {}
+
+    public record SessionView(String id, String device, String ip, Instant startedAt, Instant lastSeenAt, boolean current) {}
 
     public record UserView(Long id, String name, String institution, String email, Role role,
                            String plan, String planLabel, boolean planActive, Instant planExpiresAt,
-                           int quota, int used, boolean emailVerified) {}
+                           int quota, int used, boolean emailVerified, boolean twoFactorEnabled) {}
 
     public record ForgotRequest(@NotBlank(message = "El correo es obligatorio") @Size(max = 160) String email) {}
 

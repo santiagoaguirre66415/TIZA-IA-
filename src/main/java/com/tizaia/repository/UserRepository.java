@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 public interface UserRepository extends JpaRepository<AppUser, Long> {
     Optional<AppUser> findByEmail(String email);
     boolean existsByEmail(String email);
+    Optional<AppUser> findByOidcSubject(String oidcSubject);
     boolean existsByRole(Role role);
 
     /** Reserva atómica de 1 consulta: no hace nada (0 filas) si el cupo ya se agotó, aun con peticiones simultáneas. */

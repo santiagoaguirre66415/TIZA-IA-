@@ -9,10 +9,73 @@ function showTab(name) {
   $("register-form").hidden = login;
   $("tab-login").setAttribute("aria-selected", String(login));
   $("tab-register").setAttribute("aria-selected", String(!login));
+  // Patrón de pestañas accesibles: solo la activa entra en el orden del Tab; las demás se alcanzan con las flechas.
+  $("tab-login").tabIndex = login ? 0 : -1;
+  $("tab-register").tabIndex = login ? -1 : 0;
   msg.textContent = "";
 }
 $("tab-login").addEventListener("click", () => showTab("login"));
 $("tab-register").addEventListener("click", () => showTab("register"));
+for (const tab of [$("tab-login"), $("tab-register")]) {
+  tab.addEventListener("keydown", (e) => {
+    const order = ["login", "register"];
+    let i = order.indexOf(tab.id === "tab-login" ? "login" : "register");
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") i = (i + 1) % 2;
+    else if (e.key === "Home") i = 0;
+    else if (e.key === "End") i = 1;
+    else return;
+    e.preventDefault();
+    showTab(order[i]);
+    $("tab-" + order[i]).focus();
+  });
+}
+$("tab-register").tabIndex = -1;
+
+let challenge = null;
+let oidcEnabled = false;
+
+/** Segundo paso del login: se oculta todo lo demás y se pide el código. */
+function showTwoFactor(token) {
+  challenge = token;
+  $("login-form").hidden = true;
+  $("register-form").hidden = true;
+  document.querySelector(".tabs").hidden = true;
+  $("oidc-box").hidden = true;
+  $("tfa-form").hidden = false;
+  msg.textContent = "";
+  $("tfa-code").value = "";
+  $("tfa-code").focus();
+  const btn = $("login-form").querySelector("button[type=submit]");
+  btn.disabled = false;
+}
+
+$("tfa-back").addEventListener("click", () => {
+  challenge = null;
+  $("tfa-form").hidden = true;
+  document.querySelector(".tabs").hidden = false;
+  if (oidcEnabled) $("oidc-box").hidden = false;
+  showTab("login");
+  $("login-password").value = "";
+  $("login-email").focus();
+});
+
+$("tfa-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector("button[type=submit]");
+  btn.disabled = true;
+  msg.className = "msg";
+  msg.textContent = "";
+  try {
+    const res = await api("/api/auth/2fa/verify", { method: "POST", body: { challenge, code: $("tfa-code").value } });
+    session.set(res.token);
+    location.href = "/app.html";
+  } catch (err) {
+    msg.className = "msg error";
+    msg.textContent = err.status === 401 && /venci|no es válida/i.test(err.message) ? err.message + " Vuelve a ingresar." : err.message;
+    btn.disabled = false;
+    $("tfa-code").focus();
+  }
+});
 
 async function submit(form, path, body) {
   const btn = form.querySelector("button[type=submit]");
@@ -21,6 +84,7 @@ async function submit(form, path, body) {
   msg.textContent = "";
   try {
     const res = await api(path, { method: "POST", body });
+    if (res.twoFactorRequired) { showTwoFactor(res.challenge); return; } // contraseña correcta: falta el segundo paso
     session.set(res.token);
     location.href = "/app.html";
   } catch (e) {
@@ -56,3 +120,33 @@ if (new URLSearchParams(location.search).has("registro")) showTab("register");
 
 // Si queda una sesión válida (cookie de refresh), entrar directamente.
 if (session.hasHint()) restoreSession().then((u) => { if (u) location.href = "/app.html"; });
+
+// OAuth 2.0 / OpenID Connect (Auth0): el botón solo aparece si el servidor lo tiene configurado.
+fetch("/api/auth/oidc/status").then((r) => (r.ok ? r.json() : null)).then((s) => {
+  if (!s || !s.enabled) return;
+  oidcEnabled = true;
+  $("oidc-btn").textContent = "Continuar con " + s.label;
+  if ($("tfa-form").hidden) $("oidc-box").hidden = false;
+}).catch(() => {});
+
+// Vuelta del proveedor: sesión lista (cookie de refresh), desafío de 2FA en el fragmento, o un error.
+{
+  const q = new URLSearchParams(location.search);
+  const frag = new URLSearchParams(location.hash.slice(1));
+  if (q.get("oidc") === "ok") {
+    history.replaceState(null, "", "/acceso.html");
+    restoreSession().then((u) => {
+      if (u) location.href = "/app.html";
+      else { msg.className = "msg error"; msg.textContent = "No se pudo iniciar la sesión. Inténtalo de nuevo."; }
+    });
+  } else if (frag.get("tfa")) {
+    const ch = frag.get("tfa");
+    history.replaceState(null, "", "/acceso.html");
+    showTwoFactor(ch);
+  } else if (q.get("oidc_error")) {
+    const e = q.get("oidc_error");
+    history.replaceState(null, "", "/acceso.html");
+    msg.className = "msg error";
+    msg.textContent = e === "cancelado" ? "Se canceló el inicio de sesión con el proveedor." : e;
+  }
+}

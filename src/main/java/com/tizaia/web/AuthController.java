@@ -7,6 +7,8 @@ import com.tizaia.security.RateLimiter;
 import com.tizaia.security.RefreshTokenService;
 import com.tizaia.service.AuthService;
 import com.tizaia.service.Dto.*;
+import com.tizaia.service.TwoFactorService;
+import java.util.List;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -31,12 +33,14 @@ public class AuthController {
     static final String CSRF_HEADER = "X-Tiza-Client";
 
     private final AuthService auth;
+    private final TwoFactorService twoFactor;
     private final RateLimiter limiter;
     private final RefreshTokenService refresh;
     private final boolean secureCookie;
 
-    public AuthController(AuthService auth, RateLimiter limiter, RefreshTokenService refresh,
+    public AuthController(AuthService auth, TwoFactorService twoFactor, RateLimiter limiter, RefreshTokenService refresh,
                           @Value("${tiza.public-url}") String publicUrl) {
+        this.twoFactor = twoFactor;
         this.auth = auth;
         this.limiter = limiter;
         this.refresh = refresh;
@@ -46,13 +50,62 @@ public class AuthController {
     @PostMapping("/auth/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest req, HttpServletRequest http) {
         limiter.check("register:" + ip(http), 5, Duration.ofMinutes(10));
-        return withCookie(HttpStatus.CREATED, auth.register(req, ip(http)));
+        return withCookie(HttpStatus.CREATED, auth.register(req, ip(http), ua(http)));
     }
 
     @PostMapping("/auth/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest req, HttpServletRequest http) {
         limiter.check("login:" + ip(http), 10, Duration.ofMinutes(1));
-        return withCookie(HttpStatus.OK, auth.login(req, ip(http)));
+        AuthService.LoginResult r = auth.login(req, ip(http), ua(http));
+        if (r.challenge() != null) { // contraseña correcta con 2FA activa: todavía no hay sesión ni cookie
+            return ResponseEntity.ok(new AuthResponse(null, null, true, r.challenge()));
+        }
+        return withCookie(HttpStatus.OK, r.session());
+    }
+
+    /** Segundo paso del login con verificación en dos pasos. */
+    @PostMapping("/auth/2fa/verify")
+    public ResponseEntity<AuthResponse> verifyTwoFactor(@Valid @RequestBody TwoFactorVerifyRequest req, HttpServletRequest http) {
+        limiter.check("2fa:" + ip(http), 10, Duration.ofMinutes(1));
+        return withCookie(HttpStatus.OK, auth.verifyTwoFactor(req, ip(http), ua(http)));
+    }
+
+    @PostMapping("/auth/2fa/setup")
+    public TwoFactorSetupView twoFactorSetup(@AuthenticationPrincipal AuthUser user) {
+        limiter.check("2fa-setup:" + user.id(), 10, Duration.ofMinutes(10));
+        return twoFactor.setup(user.id());
+    }
+
+    @PostMapping("/auth/2fa/enable")
+    public RecoveryCodesView twoFactorEnable(@AuthenticationPrincipal AuthUser user,
+                                             @Valid @RequestBody TwoFactorEnableRequest req, HttpServletRequest http) {
+        limiter.check("2fa-enable:" + user.id(), 10, Duration.ofMinutes(10));
+        return twoFactor.enable(user.id(), req.code(), ip(http));
+    }
+
+    @PostMapping("/auth/2fa/disable")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void twoFactorDisable(@AuthenticationPrincipal AuthUser user,
+                                 @Valid @RequestBody TwoFactorDisableRequest req, HttpServletRequest http) {
+        limiter.check("2fa-disable:" + user.id(), 5, Duration.ofMinutes(10));
+        twoFactor.disable(user.id(), req.password(), req.code(), ip(http));
+    }
+
+    // ---------- Sesiones activas ----------
+
+    @GetMapping("/auth/sessions")
+    public List<SessionView> sessions(@AuthenticationPrincipal AuthUser user) { return auth.sessions(user.id(), user.sid()); }
+
+    @DeleteMapping("/auth/sessions/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void closeSession(@AuthenticationPrincipal AuthUser user, @PathVariable String id, HttpServletRequest http) {
+        auth.closeSession(user.id(), id, ip(http));
+    }
+
+    /** Cierra todas las sesiones salvo la actual. */
+    @DeleteMapping("/auth/sessions")
+    public Map<String, Integer> closeOthers(@AuthenticationPrincipal AuthUser user, HttpServletRequest http) {
+        return Map.of("closed", auth.closeOtherSessions(user.id(), user.sid(), ip(http)));
     }
 
     @PostMapping("/auth/refresh")
@@ -61,7 +114,7 @@ public class AuthController {
         limiter.check("refresh:" + ip(http), 30, Duration.ofMinutes(1));
         String raw = cookie(http);
         if (raw == null) throw new ApiException(401, "Sin sesión");
-        return withCookie(HttpStatus.OK, auth.refresh(raw));
+        return withCookie(HttpStatus.OK, auth.refresh(raw, ip(http), ua(http)));
     }
 
     @PostMapping("/auth/logout")
@@ -106,7 +159,7 @@ public class AuthController {
     public ResponseEntity<AuthResponse> changePassword(@AuthenticationPrincipal AuthUser user,
                                                       @Valid @RequestBody ChangePasswordRequest req, HttpServletRequest http) {
         limiter.check("pwd:" + user.id(), 5, Duration.ofMinutes(10));
-        return withCookie(HttpStatus.OK, auth.changePassword(user.id(), req, ip(http)));
+        return withCookie(HttpStatus.OK, auth.changePassword(user.id(), req, ip(http), ua(http)));
     }
 
     @GetMapping("/me")
@@ -128,6 +181,8 @@ public class AuthController {
         for (Cookie c : http.getCookies()) if (COOKIE.equals(c.getName())) return c.getValue();
         return null;
     }
+
+    private static String ua(HttpServletRequest http) { return http.getHeader("User-Agent"); }
 
     private static void requireClientHeader(HttpServletRequest http) {
         if (http.getHeader(CSRF_HEADER) == null) throw new ApiException(403, "Solicitud no permitida");

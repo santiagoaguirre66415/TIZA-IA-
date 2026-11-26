@@ -8,6 +8,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Properties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,10 +27,23 @@ public class AppSecrets {
     private static final Logger log = LoggerFactory.getLogger(AppSecrets.class);
 
     private final byte[] jwtKey;
-    private final byte[] masterKey;
+    private final Map<String, byte[]> keyring = new LinkedHashMap<>();
+    private final String currentKeyId;
 
+    /** Compatibilidad: una sola clave con identificador "1" (el de todos los datos cifrados antes de la rotación). */
+    public AppSecrets(String jwt, String master, org.springframework.core.env.Environment env) {
+        this(jwt, master, "1", "", env);
+    }
+
+    /**
+     * @param keyId    identificador de la clave maestra ACTUAL (el que se escribe en cada dato nuevo): "1", "2", ...
+     * @param previous claves anteriores todavía necesarias para leer datos viejos, como {@code id:base64,id:base64}
+     */
+    @org.springframework.beans.factory.annotation.Autowired
     public AppSecrets(@Value("${tiza.jwt.secret:}") String jwt,
                       @Value("${tiza.crypto.master-key:}") String master,
+                      @Value("${tiza.crypto.key-id:1}") String keyId,
+                      @Value("${tiza.crypto.previous-keys:}") String previous,
                       org.springframework.core.env.Environment env) {
         boolean prod = env.acceptsProfiles(org.springframework.core.env.Profiles.of("prod"));
         if (prod && (jwt.isBlank() || master.isBlank())) {
@@ -40,14 +55,41 @@ public class AppSecrets {
             if (master.isBlank()) master = dev.getProperty("master");
         }
         this.jwtKey = jwt.getBytes(StandardCharsets.UTF_8);
-        this.masterKey = Base64.getDecoder().decode(master);
         if (jwtKey.length < 32) throw new IllegalStateException("TIZA_JWT_SECRET debe tener al menos 32 caracteres");
-        if (masterKey.length != 32) throw new IllegalStateException("TIZA_ENC_KEY debe ser Base64 de exactamente 32 bytes");
+
+        this.currentKeyId = keyId.trim();
+        checkId(currentKeyId, "TIZA_ENC_KEY_ID");
+        keyring.put(currentKeyId, decodeKey(master, "TIZA_ENC_KEY"));
+        for (String entry : previous.split(",")) {
+            if (entry.isBlank()) continue;
+            int colon = entry.indexOf(':');
+            if (colon < 1) throw new IllegalStateException("TIZA_ENC_PREVIOUS_KEYS debe tener el formato id:base64,id:base64");
+            String id = entry.substring(0, colon).trim();
+            checkId(id, "TIZA_ENC_PREVIOUS_KEYS");
+            if (keyring.containsKey(id)) throw new IllegalStateException("El identificador de clave '" + id + "' está repetido");
+            keyring.put(id, decodeKey(entry.substring(colon + 1).trim(), "TIZA_ENC_PREVIOUS_KEYS[" + id + "]"));
+        }
+        if (keyring.size() > 1) log.info("Cifrado con la clave '{}' y {} clave(s) anterior(es) para leer datos viejos", currentKeyId, keyring.size() - 1);
+    }
+
+    private static void checkId(String id, String name) {
+        if (!id.matches("[A-Za-z0-9]{1,8}")) throw new IllegalStateException(name + ": el identificador debe tener de 1 a 8 letras o números");
+    }
+
+    private static byte[] decodeKey(String base64, String name) {
+        byte[] k;
+        try { k = Base64.getDecoder().decode(base64); }
+        catch (IllegalArgumentException e) { throw new IllegalStateException(name + " no es Base64 válido"); }
+        if (k.length != 32) throw new IllegalStateException(name + " debe ser Base64 de exactamente 32 bytes");
+        return k;
     }
 
     public byte[] jwtKey() { return jwtKey; }
-    public byte[] masterKey() { return masterKey; }
-
+    /** Clave maestra actual (la que cifra todo lo nuevo). */
+    public byte[] masterKey() { return keyring.get(currentKeyId); }
+    public String currentKeyId() { return currentKeyId; }
+    /** Todas las claves conocidas por identificador: la actual y las anteriores. */
+    public Map<String, byte[]> keyring() { return java.util.Collections.unmodifiableMap(keyring); }
     private static Properties loadOrCreateDevSecrets() {
         Path file = Path.of("data", "dev-secrets.properties");
         Properties props = new Properties();

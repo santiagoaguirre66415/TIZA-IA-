@@ -147,10 +147,30 @@ function planRow(p) {
   return tr;
 }
 
+/* ---------- Cifrado de datos (rotación de clave) ---------- */
+let cryptoTimer = null;
+async function loadCrypto() {
+  const s = await api("/api/admin/cifrado");
+  document.getElementById("crypto-current").textContent = `k${s.currentKeyId}`;
+  document.getElementById("crypto-known").textContent = s.knownKeyIds.map((k) => `k${k}`).join(", ");
+  const total = Object.values(s.pending).reduce((a, b) => a + b, 0);
+  document.getElementById("crypto-pending").textContent = total === 0 ? "Nada: todo está con la clave actual"
+    : Object.entries(s.pending).filter(([, n]) => n > 0).map(([t, n]) => `${t}: ${n}`).join(" · ");
+  document.getElementById("crypto-state").textContent = s.running ? "En curso…"
+    : s.finishedAt ? `Terminó ${fmtDateTime(s.finishedAt)}${s.failed ? ` · ${s.failed} dato(s) ilegibles (revisa los registros del servidor)` : ""}` : "Sin ejecutar";
+  document.getElementById("btn-rotate").disabled = s.running;
+  clearTimeout(cryptoTimer);
+  if (s.running) cryptoTimer = setTimeout(() => loadCrypto().catch(() => {}), 2000);
+}
+document.getElementById("btn-rotate").addEventListener("click", async () => {
+  if (!confirm("Se volverán a cifrar los datos antiguos con la clave actual. Es seguro y se puede repetir. ¿Continuar?")) return;
+  try { await api("/api/admin/cifrado/rotar", { method: "POST" }); toast("Migración iniciada"); loadCrypto(); } catch (e) { toast(e.message); }
+});
 async function load() {
   const me = await api("/api/me");
   const [users, events, plans, kb] = await Promise.all([api("/api/admin/usuarios"), api("/api/admin/auditoria"),
     api("/api/admin/planes"), api("/api/admin/conocimiento")]);
+  loadCrypto().catch(() => {});
   kbBody.innerHTML = "";
   kb.forEach((k) => kbBody.append(kbRow(k)));
   plansBody.innerHTML = "";
@@ -168,4 +188,21 @@ async function load() {
 restoreSession().then((u) => {
   if (!u) { location.href = "/acceso.html"; return; }
   return load();
-}).catch((e) => { toast(e.message); setTimeout(() => (location.href = "/app.html"), 1500); });
+}).catch((e) => {
+  if (e.status === 403 && /dos pasos/i.test(e.message)) {
+    // El panel exige la verificación en dos pasos: se explica y se lleva al usuario a activarla (no se le expulsa).
+    const box = document.createElement("div");
+    box.className = "banner";
+    box.setAttribute("role", "alert");
+    const span = document.createElement("span");
+    span.textContent = "Para usar la administración debes activar la verificación en dos pasos.";
+    const link = document.createElement("a");
+    link.className = "btn small"; link.href = "/cuenta.html#seguridad"; link.textContent = "Activarla ahora";
+    box.append(span, link);
+    document.querySelector("main.page").prepend(box);
+    document.querySelectorAll("main.page > :not(.banner)").forEach((el) => (el.hidden = true));
+    return;
+  }
+  toast(e.message);
+  setTimeout(() => (location.href = "/app.html"), 1500);
+});

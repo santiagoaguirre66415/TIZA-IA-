@@ -22,6 +22,7 @@ public class GeminiClient {
     public record Turn(String role, String text) {}
 
     private static final Logger log = LoggerFactory.getLogger(GeminiClient.class);
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
 
     private final RestClient http;
     private final String apiKey;
@@ -72,6 +73,57 @@ public class GeminiClient {
         } catch (Exception e) {
             log.warn("No se pudo contactar a Gemini: {}", e.getClass().getSimpleName());
             throw new ApiException(502, "No se pudo contactar al servicio de IA.");
+        }
+    }
+
+    /**
+     * Igual que {@link #generate} pero entrega la respuesta por trozos a medida que Gemini la produce
+     * (streamGenerateContent con SSE). Devuelve el texto completo para poder guardarlo.
+     */
+    public String stream(String systemInstruction, List<Turn> turns, java.util.function.Consumer<String> onChunk) {
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new ApiException(503, "El servicio de IA no está configurado (falta GEMINI_API_KEY).");
+        }
+        Map<String, Object> body = Map.of(
+                "system_instruction", Map.of("parts", List.of(Map.of("text", systemInstruction))),
+                "contents", turns.stream()
+                        .map(t -> Map.of("role", t.role(), "parts", List.of(Map.of("text", t.text()))))
+                        .toList());
+        try {
+            return http.post()
+                    .uri("/v1beta/models/{model}:streamGenerateContent?alt=sse", model)
+                    .header("x-goog-api-key", apiKey)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .exchange((request, response) -> {
+                        if (response.getStatusCode().isError()) {
+                            log.warn("Gemini (streaming) respondió HTTP {}", response.getStatusCode().value());
+                            throw new ApiException(502, "El servicio de IA devolvió un error (" + response.getStatusCode().value() + "). Intenta de nuevo.");
+                        }
+                        StringBuilder all = new StringBuilder();
+                        try (java.io.BufferedReader in = new java.io.BufferedReader(
+                                new java.io.InputStreamReader(response.getBody(), java.nio.charset.StandardCharsets.UTF_8))) {
+                            for (String line; (line = in.readLine()) != null; ) {
+                                if (!line.startsWith("data:")) continue;
+                                String payload = line.substring(5).trim();
+                                if (payload.isEmpty() || payload.equals("[DONE]")) continue;
+                                for (JsonNode part : JSON.readTree(payload).path("candidates").path(0).path("content").path("parts")) {
+                                    String text = part.path("text").asText("");
+                                    if (text.isEmpty()) continue;
+                                    all.append(text);
+                                    onChunk.accept(text);
+                                }
+                            }
+                        }
+                        if (all.isEmpty()) throw new ApiException(502, "La IA no devolvió una respuesta. Intenta reformular la consulta.");
+                        return all.toString();
+                    });
+        } catch (ApiException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            // Un fallo del consumidor (por ejemplo, el navegador cerró la conexión) también corta la generación
+            log.warn("El streaming de Gemini se interrumpió: {}", e.getClass().getSimpleName());
+            throw new ApiException(502, "No se pudo completar la respuesta del servicio de IA.");
         }
     }
 }

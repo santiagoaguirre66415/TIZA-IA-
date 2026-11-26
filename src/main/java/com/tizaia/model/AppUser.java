@@ -58,9 +58,32 @@ public class AppUser {
 
     private Instant termsAcceptedAt;
 
+    /** Secreto TOTP cifrado (AES-GCM por usuario). Mientras twoFactorEnabled sea false es un alta a medio terminar. */
+    @Column(columnDefinition = "TEXT")
+    private String twoFactorSecretEnc;
+
+    @Column(nullable = false)
+    private boolean twoFactorEnabled = false;
+
+    /** Último intervalo de 30 s aceptado: impide reutilizar el mismo código (ataque de repetición). */
+    @Column(nullable = false)
+    private long twoFactorLastStep = 0;
+
+    public String getTwoFactorSecretEnc() { return twoFactorSecretEnc; }
+    public void setTwoFactorSecretEnc(String s) { this.twoFactorSecretEnc = s; }
+    public boolean isTwoFactorEnabled() { return twoFactorEnabled; }
+    public void setTwoFactorEnabled(boolean b) { this.twoFactorEnabled = b; }
+    public long getTwoFactorLastStep() { return twoFactorLastStep; }
+    public void setTwoFactorLastStep(long step) { this.twoFactorLastStep = step; }
+
     /** true cuando el usuario confirmó que controla el correo (enlace de verificación o de recuperación). */
     @Column(nullable = false)
     private boolean emailVerified = false;
+    /** emisor|sub de la cuenta OAuth2/OIDC vinculada (Auth0, Google...). Nulo si nunca entro por ahi. */
+    @Column(length = 400)
+    private String oidcSubject;
+    public String getOidcSubject() { return oidcSubject; }
+    public void setOidcSubject(String oidcSubject) { this.oidcSubject = oidcSubject; }
 
     public boolean isEmailVerified() { return emailVerified; }
     public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }

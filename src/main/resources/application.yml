@@ -29,6 +29,9 @@ spring:
       mail.smtp.connectiontimeout: 5000
       mail.smtp.timeout: 10000
       mail.smtp.writetimeout: 10000
+  mvc:
+    async:
+      request-timeout: 180000   # las respuestas en streaming pueden tardar más de los 30 s por defecto
   jackson:
     default-property-inclusion: non_null
   servlet:
@@ -57,12 +60,20 @@ management:
 
 tiza:
   public-url: ${TIZA_PUBLIC_URL:http://localhost:8080}
+  # OAuth 2.0 / OpenID Connect (Auth0 u otro proveedor). Sin emisor y client-id el boton no aparece.
+  oidc:
+    issuer: ${TIZA_OIDC_ISSUER:}
+    client-id: ${TIZA_OIDC_CLIENT_ID:}
+    client-secret: ${TIZA_OIDC_CLIENT_SECRET:}
+    label: ${TIZA_OIDC_LABEL:Auth0}
   jwt:
     secret: ${TIZA_JWT_SECRET:}          # >= 32 caracteres. Si se omite se genera uno local en ./data (solo dev)
     access-minutes: 15                   # access token de vida corta
     refresh-days: 14                     # refresh token rotativo en cookie HttpOnly
   crypto:
     master-key: ${TIZA_ENC_KEY:}         # Base64 de 32 bytes. Si se omite se genera uno local en ./data (solo dev)
+    key-id: ${TIZA_ENC_KEY_ID:1}         # identificador de la clave actual; sube a 2, 3... al rotar (ver docs/ROTACION_CLAVE.md)
+    previous-keys: ${TIZA_ENC_PREVIOUS_KEYS:}   # claves viejas aún necesarias para leer datos: id:base64,id:base64
   gemini:
     api-key: ${GEMINI_API_KEY:}          # Google AI Studio
     model: ${GEMINI_MODEL:gemini-2.5-flash}
@@ -74,12 +85,18 @@ tiza:
     api-url: ${TIZA_WOMPI_API_URL:https://sandbox.wompi.co/v1}   # producción: https://production.wompi.co/v1
   mail:
     from: ${TIZA_MAIL_FROM:Tiza IA <no-reply@localhost>}   # remitente verificado en tu proveedor de correo
+  security:
+    # true = el panel de administración exige la verificación en dos pasos (en producción siempre; ver perfil prod)
+    require-admin-2fa: ${TIZA_REQUIRE_ADMIN_2FA:false}
   admin:
     email: ${TIZA_ADMIN_EMAIL:admin@tiza.local}
     password: ${TIZA_ADMIN_PASSWORD:}
 
 ---
 # Perfil de producción: SPRING_PROFILES_ACTIVE=prod. Falla al arrancar si falta algo crítico.
+tiza:
+  security:
+    require-admin-2fa: ${TIZA_REQUIRE_ADMIN_2FA:true}
 spring:
   config:
     activate:

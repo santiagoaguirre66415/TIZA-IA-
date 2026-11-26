@@ -37,8 +37,11 @@ public class SecurityConfig {
                 .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
                 .permissionsPolicyHeader(p -> p.policy("camera=(), microphone=(), geolocation=(), payment=()")))
             .authorizeHttpRequests(a -> a
+                // La petición ya se autorizó al llegar; el despacho asíncrono del streaming no se vuelve a evaluar
+                .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC).permitAll()
                 .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout",
-                        "/api/auth/forgot", "/api/auth/reset", "/api/auth/verify").permitAll()
+                        "/api/auth/forgot", "/api/auth/reset", "/api/auth/verify", "/api/auth/2fa/verify").permitAll()
+                .requestMatchers("/api/auth/oidc/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/planes").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/pagos/wompi/webhook").permitAll() // firma verificada en el controlador
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()

@@ -3,7 +3,7 @@
 Relaciona cada requisito del documento del proyecto con su implementación y con la evidencia que lo comprueba.
 **Estado:** ✅ cumple · 🟡 cumple en parte (se explica) · ⬜ no se hizo (se explica).
 
-- **Pruebas automáticas:** 121 en total (`mvn test`). Las suites de integración se ejecutan dos veces: contra H2 y contra
+- **Pruebas automáticas:** 197 en total (`mvn test`). Las suites de integración se ejecutan dos veces: contra H2 y contra
   un PostgreSQL 14 real embebido (clases `*PostgresTest`). `PostgresUpgradeTest` comprueba la actualización desde una base del prototipo.
 - **Pruebas manuales / Postman:** `docs/postman/` (colección con aserciones) y recorridos en el navegador.
 
@@ -37,14 +37,14 @@ Relaciona cada requisito del documento del proyecto con su implementación y con
 | **RF-11** Conservar la distribución (consulta central, envío, historial) | ✅ | `app.html` (panel de historial, consulta central, botón de envío) | Recorrido en navegador |
 | **RF-12** Planes Básico ($20.000) y Avanzado ($100.000) | ✅ | Tabla `plans` (V3), editable en `/admin.html`; cupo mensual (100 y 400) | `PlanQuotaTest` |
 | **RF-13** Pasarela de terceros que confirma por API | 🟡 | `payment/WompiClient`, `PagoService`, webhook firmado | `WompiPaymentTest` (firma, monto, idempotencia, dueño del pago) y `scripts/wompi-webhook-smoke.ps1` contra la app. **Falta probar con Wompi sandbox real** (`docs/WOMPI.md`). |
-| **RF-14** Cifrado antes de persistir (consultas, soportes, imágenes) | ✅ | `security/CryptoService` (AES-256-GCM, clave por usuario), `AttachmentService` | `CryptoServiceTest`, `AttachmentTest.pdfAdjuntoViaja…SeGuardaCifrado` (comprueba que la BD no contiene nombre ni contenido en claro) |
+| **RF-14** Cifrado antes de persistir (consultas, soportes, imágenes) | ✅ | `security/CryptoService` (AES-256-GCM, clave por usuario, con rotación de clave: `ReencryptionService`, `docs/ROTACION_CLAVE.md`), `AttachmentService` | `CryptoServiceTest`, `KeyRotationTest`, `AttachmentTest.pdfAdjuntoViaja…SeGuardaCifrado` (comprueba que la BD no contiene nombre ni contenido en claro) |
 | **RF-15** Descifrado bajo demanda solo para el dueño | ✅ | `ConsultaService.detail`, `AttachmentService.download` | `ApiFlowTest` (aislamiento), `AttachmentTest.soloElDuenoPuedeVer…` |
 
 ## 4. Requerimientos no funcionales
 | Req. | Estado | Implementación | Evidencia |
 |---|---|---|---|
 | **RNF-01** Sin contraseñas en texto plano | ✅ | BCrypt (costo 12) + política (10+ caracteres, no comunes, límite de 72 bytes) | `AuthSecurityTest.registroExigeAceptarTerminosYContrasenaFuerte` |
-| **RNF-02** Estándar de autenticación | 🟡 | **Nivel intermedio:** JWT firmado con vida corta, revocación (`tokenVersion`) y refresh rotativo. No se usó Auth0 (nivel avanzado, opcional). | `AuthSecurityTest` |
+| **RNF-02** Estándar de autenticación | 🟡 | **Nivel intermedio:** JWT firmado de vida corta, refresh rotativo en cookie HttpOnly, sesiones por dispositivo con cierre inmediato y verificación en dos pasos (TOTP) obligatoria para administradores en producción. Además **OAuth 2.0 / OpenID Connect con Auth0** (código de autorización + PKCE, `OidcService`): ver `docs/AUTENTICACION.md`. | `AuthSecurityTest`, `SessionsTest`, `TwoFactorTest`, `TotpTest` (vectores del RFC 6238), `OidcTest` |
 | **RNF-03** Sin datos de tarjeta/bancarios | ✅ | `Payment` guarda solo referencia e id de transacción; el pago ocurre en Wompi | `WompiPaymentTest` |
 | **RNF-04** Aislamiento entre usuarios y datos de menores | ✅ | Toda consulta filtra por propietario; adjuntos y pagos igual; ocultamiento de correos/números antes de enviar a la IA (`ai/Anonymizer`) | `ApiFlowTest`, `AttachmentTest`, `PlanQuotaTest` |
 | **RNF-05** API REST en JSON | ✅ | `web/*Controller` | Colección de Postman (36 peticiones verificadas contra la app) |
@@ -60,10 +60,14 @@ Relaciona cada requisito del documento del proyecto con su implementación y con
 | Luego, seguridad y persistencia | ✅ | Capas de `security`, `service`, `repository` y migraciones |
 
 ## 6. Funciones adicionales (fuera del documento, por ser producto de mercado)
+Respuestas en tiempo real (streaming SSE, `StreamingTest`), tablas en las respuestas y en la exportación (`ExporterTablesTest`), auditoría de accesibilidad (`docs/ACCESIBILIDAD.md`), Dependabot, rotación de la clave de cifrado y verificación en dos pasos.
+
 Landing pública, cupos y "Mi suscripción", verificación de correo y recuperar contraseña, adjuntos, exportación a PDF/Word,
 bitácora de seguridad, despliegue (`Dockerfile`, `railway.json`, CI) y guías (`docs/`).
 
 ## 7. Pendientes conocidos
 - Probar Wompi con llaves de sandbox y desplegar con PostgreSQL y correo reales.
 - Cargar normativa real en la base de conocimiento y revisar términos y privacidad con un abogado.
-- Auth0/OAuth2 (opcional), verificación en dos pasos, rotación de la clave de cifrado, análisis de virus en adjuntos.
+- Probar OAuth/Auth0 contra un tenant real (hoy solo con un proveedor simulado) y análisis de virus en adjuntos.
+- Probar con lector de pantalla (NVDA/VoiceOver), zoom 200 %/400 % y modo de alto contraste (`docs/ACCESIBILIDAD.md`).
+- Probar la IA real de Gemini: hasta ahora solo se probó con un servidor de IA simulado.

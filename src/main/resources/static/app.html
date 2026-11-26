@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/css/tiza.css">
 </head>
 <body>
+  <a class="skip" href="#prompt">Saltar a la consulta</a>
   <header class="topbar">
     <button id="btn-history" class="btn small outline only-mobile" type="button" aria-expanded="false" aria-controls="sidebar">Historial</button>
     <a class="brand" href="/app.html"><img src="/img/icono.png" alt=""> Tiza IA</a>
@@ -42,6 +43,7 @@
     </aside>
 
     <main class="chat">
+      <h1 class="sr-only">Consultas jurídicas</h1>
       <div id="banner" class="banner" hidden>
         <span id="banner-text"></span>
         <button id="banner-plans" class="btn small" type="button">Ver planes</button>
@@ -52,13 +54,13 @@
         <button id="btn-resend" class="btn small outline" type="button">Reenviar correo</button>
       </div>
 
-      <div id="messages" aria-live="polite"><div class="thread" id="thread"></div></div>
+      <div id="messages" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversación"><div class="thread" id="thread"></div></div>
 
       <div class="composer-wrap">
         <form id="composer" class="composer">
           <ul id="chips" class="chips-attach" aria-label="Archivos adjuntos" hidden></ul>
           <div class="composer-row">
-            <input id="file" type="file" accept="application/pdf,image/png,image/jpeg" hidden>
+            <input id="file" type="file" accept="application/pdf,image/png,image/jpeg" aria-label="Elegir un archivo PDF o imagen para adjuntar" hidden>
             <button id="btn-attach" class="icon-btn" type="button" aria-label="Adjuntar un PDF o una imagen" title="Adjuntar PDF o imagen (máx. 5 MB)">
               <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg>
             </button>

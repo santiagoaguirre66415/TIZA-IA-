@@ -29,6 +29,9 @@ y `TIZA_ENC_KEY`.
 | Variable | Uso |
 |---|---|
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | Google AI Studio (sin clave la IA responde 503) |
+| `TIZA_ENC_KEY_ID`, `TIZA_ENC_PREVIOUS_KEYS` | Rotación de la clave de cifrado (`docs/ROTACION_CLAVE.md`). Por defecto `1` y vacío |
+| `TIZA_OIDC_ISSUER`, `TIZA_OIDC_CLIENT_ID`, `TIZA_OIDC_CLIENT_SECRET` | OAuth 2.0 / OIDC con Auth0 (`docs/AUTENTICACION.md`). Sin ellos no aparece el botón |
+| `TIZA_REQUIRE_ADMIN_2FA` | El panel de administración exige la verificación en dos pasos (por defecto `true` en producción) |
 | `TIZA_JWT_SECRET` | Firma de JWT, >= 32 caracteres |
 | `TIZA_ENC_KEY` | Clave maestra de cifrado, Base64 de 32 bytes. **Respaldala**: sin ella no se pueden leer los datos |
 | `TIZA_WOMPI_PUBLIC_KEY`, `TIZA_WOMPI_INTEGRITY_SECRET`, `TIZA_WOMPI_EVENTS_SECRET` | Llaves de Wompi; vacias = pasarela **simulada** (solo localhost) |
@@ -90,6 +93,9 @@ Un archivo por responsabilidad: `web/` tiene un controlador por área (`AuthCont
 |---|---|
 | `docs/TRAZABILIDAD.md` | Matriz requisito por requisito (RF/RNF) con implementación, evidencia y estado |
 | `docs/postman/` | Colección y entorno de Postman (hito inicial y recorrido de toda la API) |
+| `docs/AUTENTICACION.md` | Cómo está la autenticación hoy, qué falta para OAuth 2.0 y las opciones |
+| `docs/ROTACION_CLAVE.md` | Rotar la clave de cifrado sin perder datos |
+| `docs/ACCESIBILIDAD.md` | Auditoría WCAG 2.1 AA: hallazgos, correcciones y pruebas pendientes |
 | `docs/WOMPI.md` | Probar Wompi en sandbox y registrar el webhook |
 | `docs/DESPLIEGUE.md` | Despliegue en Railway: variables, correo, base de datos, copias de seguridad |
 | `DESIGN.md` | Sistema de diseño (colores, tipografía, componentes) |

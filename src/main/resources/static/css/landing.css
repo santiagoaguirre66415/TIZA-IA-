@@ -1,7 +1,5 @@
 /* Landing y páginas públicas. Reusa los tokens de tiza.css (ver DESIGN.md). */
 body.landing { height: auto; }
-.skip { position: absolute; left: .75rem; top: -4rem; background: var(--papel); color: var(--carbon); padding: .6rem 1rem; border-radius: var(--r-sm); z-index: 10; }
-.skip:focus { top: .75rem; }
 
 .btn.big { padding: .9rem 1.5rem; font-size: 1rem; }
 

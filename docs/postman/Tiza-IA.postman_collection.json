@@ -1,7 +1,7 @@
 {
     "info":  {
                  "name":  "Tiza IA - API",
-                 "description":  "ColecciÃ³n de validaciÃ³n de la API de Tiza IA. Orden sugerido: 0 (Gemini directo) -\u003e 1 Registrar/Iniciar sesiÃ³n -\u003e 2 Consultas. Requiere correo verificado y plan activo para pagos y consultas (un ADMIN puede asignar el plan en la carpeta 5).",
+                 "description":  "Colección de validación de la API de Tiza IA. Orden sugerido: 0 (Gemini directo) -\u003e 1 Registrar/Iniciar sesión -\u003e 2 Consultas. Requiere correo verificado y plan activo para pagos y consultas (un ADMIN puede asignar el plan en la carpeta 5).",
                  "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
              },
     "auth":  {
@@ -77,10 +77,10 @@
                                                       "auth":  {
                                                                    "type":  "noauth"
                                                                },
-                                                      "description":  "Hito inicial del documento (secciÃ³n 6): validar el POST contra la API de Gemini ANTES de usar la aplicaciÃ³n. La respuesta estÃ¡ en candidates[0].content.parts[0].text. Define gemini_api_key en el entorno.",
+                                                      "description":  "Hito inicial del documento (sección 6): validar el POST contra la API de Gemini ANTES de usar la aplicación. La respuesta está en candidates[0].content.parts[0].text. Define gemini_api_key en el entorno.",
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{ \"contents\": [ { \"role\": \"user\", \"parts\": [ { \"text\": \"Â¿QuÃ© es el debido proceso escolar?\" } ] } ] }",
+                                                                   "raw":  "{ \"contents\": [ { \"role\": \"user\", \"parts\": [ { \"text\": \"¿Qué es el debido proceso escolar?\" } ] } ] }",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -116,10 +116,10 @@
                                                 ]
                                   }
                               ],
-                     "description":  "Se ejecuta directo contra Google, sin pasar por Tiza IA (requisito de validaciÃ³n del documento)."
+                     "description":  "Se ejecuta directo contra Google, sin pasar por Tiza IA (requisito de validación del documento)."
                  },
                  {
-                     "name":  "1. AutenticaciÃ³n (RF-06, RF-07, RF-09)",
+                     "name":  "1. Autenticación (RF-06, RF-07, RF-09)",
                      "item":  [
                                   {
                                       "name":  "Registrar usuario",
@@ -142,7 +142,7 @@
                                                                                "register"
                                                                            ]
                                                               },
-                                                      "description":  "Crea la cuenta (rol USER), guarda el access token y envÃ­a un correo de verificaciÃ³n. La contraseÃ±a pide 10+ caracteres con letras y nÃºmeros.",
+                                                      "description":  "Crea la cuenta (rol USER), guarda el access token y envía un correo de verificación. La contraseña pide 10+ caracteres con letras y números.",
                                                       "body":  {
                                                                    "mode":  "raw",
                                                                    "raw":  "{ \"name\": \"Rector Prueba\", \"institution\": \"IE Demo\", \"email\": \"{{email}}\", \"password\": \"{{password}}\", \"acceptTerms\": true }",
@@ -172,7 +172,7 @@
                                                 ]
                                   },
                                   {
-                                      "name":  "Iniciar sesiÃ³n",
+                                      "name":  "Iniciar sesión",
                                       "request":  {
                                                       "method":  "POST",
                                                       "header":  [
@@ -222,7 +222,7 @@
                                                 ]
                                   },
                                   {
-                                      "name":  "Renovar sesiÃ³n (refresh)",
+                                      "name":  "Renovar sesión (refresh)",
                                       "request":  {
                                                       "method":  "POST",
                                                       "header":  [
@@ -309,7 +309,7 @@
                                                                                "conversaciones"
                                                                            ]
                                                               },
-                                                      "description":  "Comprueba el control de acceso: sin Bearer token la API rechaza la peticiÃ³n.",
+                                                      "description":  "Comprueba el control de acceso: sin Bearer token la API rechaza la petición.",
                                                       "auth":  {
                                                                    "type":  "noauth"
                                                                }
@@ -347,7 +347,7 @@
                                                                                "verify"
                                                                            ]
                                                               },
-                                                      "description":  "El token estÃ¡ en el enlace del correo, despuÃ©s de #t=. En desarrollo el correo aparece en el log del servidor.",
+                                                      "description":  "El token está en el enlace del correo, después de #t=. En desarrollo el correo aparece en el log del servidor.",
                                                       "body":  {
                                                                    "mode":  "raw",
                                                                    "raw":  "{ \"token\": \"PEGA_AQUI_EL_TOKEN_DEL_ENLACE_DEL_CORREO\" }",
@@ -363,7 +363,7 @@
                                                   }
                                   },
                                   {
-                                      "name":  "Reenviar verificaciÃ³n",
+                                      "name":  "Reenviar verificación",
                                       "request":  {
                                                       "method":  "POST",
                                                       "header":  [
@@ -394,7 +394,7 @@
                                                 ]
                                   },
                                   {
-                                      "name":  "OlvidÃ© mi contraseÃ±a",
+                                      "name":  "Olvidé mi contraseña",
                                       "request":  {
                                                       "method":  "POST",
                                                       "header":  [
@@ -440,7 +440,7 @@
                                                 ]
                                   },
                                   {
-                                      "name":  "Restablecer contraseÃ±a",
+                                      "name":  "Restablecer contraseña",
                                       "request":  {
                                                       "method":  "POST",
                                                       "header":  [
@@ -475,7 +475,7 @@
                                                   }
                                   },
                                   {
-                                      "name":  "Cambiar contraseÃ±a",
+                                      "name":  "Cambiar contraseña",
                                       "request":  {
                                                       "method":  "POST",
                                                       "header":  [
@@ -495,7 +495,7 @@
                                                                                "password"
                                                                            ]
                                                               },
-                                                      "description":  "Cierra las demÃ¡s sesiones y devuelve un token nuevo.",
+                                                      "description":  "Cierra las demás sesiones y devuelve un token nuevo.",
                                                       "body":  {
                                                                    "mode":  "raw",
                                                                    "raw":  "{ \"currentPassword\": \"{{password}}\", \"newPassword\": \"otra-clave-fuerte-8\" }",
@@ -521,7 +521,7 @@
                                                 ]
                                   },
                                   {
-                                      "name":  "Cerrar sesiÃ³n",
+                                      "name":  "Cerrar sesión",
                                       "request":  {
                                                       "method":  "POST",
                                                       "header":  [
@@ -560,10 +560,10 @@
                               ]
                  },
                  {
-                     "name":  "2. Consultas jurÃ­dicas con IA (RF-01 a RF-04)",
+                     "name":  "2. Consultas jurídicas con IA (RF-01 a RF-04)",
                      "item":  [
                                   {
-                                      "name":  "Enviar consulta (nueva conversaciÃ³n)",
+                                      "name":  "Enviar consulta (nueva conversación)",
                                       "request":  {
                                                       "method":  "POST",
                                                       "header":  [
@@ -585,7 +585,7 @@
                                                       "description":  "Necesita plan activo y cupo (402 si no). Guarda conversation_id y message_id.",
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{ \"prompt\": \"Â¿CuÃ¡l es el debido proceso para sancionar a un estudiante por una falta grave?\" }",
+                                                                   "raw":  "{ \"prompt\": \"¿Cuál es el debido proceso para sancionar a un estudiante por una falta grave?\" }",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -609,7 +609,7 @@
                                                 ]
                                   },
                                   {
-                                      "name":  "Continuar la conversaciÃ³n (contexto del caso)",
+                                      "name":  "Continuar la conversación (contexto del caso)",
                                       "request":  {
                                                       "method":  "POST",
                                                       "header":  [
@@ -628,10 +628,10 @@
                                                                                "consultas"
                                                                            ]
                                                               },
-                                                      "description":  "RF-03: cada conversaciÃ³n conserva su propio contexto.",
+                                                      "description":  "RF-03: cada conversación conserva su propio contexto.",
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{ \"conversationId\": {{conversation_id}}, \"prompt\": \"Â¿Y si el estudiante es menor de 14 aÃ±os?\" }",
+                                                                   "raw":  "{ \"conversationId\": {{conversation_id}}, \"prompt\": \"¿Y si el estudiante es menor de 14 años?\" }",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -671,7 +671,7 @@
                                                                                "consultas"
                                                                            ]
                                                               },
-                                                      "description":  "Primero sube el archivo en la carpeta Adjuntos. El texto de un PDF viaja a la IA con correos y nÃºmeros enmascarados.",
+                                                      "description":  "Primero sube el archivo en la carpeta Adjuntos. El texto de un PDF viaja a la IA con correos y números enmascarados.",
                                                       "body":  {
                                                                    "mode":  "raw",
                                                                    "raw":  "{ \"prompt\": \"Resume el documento adjunto\", \"attachmentIds\": [ {{attachment_id}} ] }",
@@ -725,7 +725,7 @@
                                                 ]
                                   },
                                   {
-                                      "name":  "Ver una conversaciÃ³n",
+                                      "name":  "Ver una conversación",
                                       "request":  {
                                                       "method":  "GET",
                                                       "header":  [
@@ -832,7 +832,7 @@
                                                 ]
                                   },
                                   {
-                                      "name":  "Eliminar conversaciÃ³n",
+                                      "name":  "Eliminar conversación",
                                       "request":  {
                                                       "method":  "DELETE",
                                                       "header":  [
@@ -885,7 +885,7 @@
                                                       "description":  "RF-05: usa la base de conocimiento. Con otro plan responde 403.",
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{ \"tipo\": \"ResoluciÃ³n rectoral\", \"hechos\": \"El estudiante [ESTUDIANTE] agrediÃ³ a un compaÃ±ero el [FECHA]. Se garantizÃ³ el derecho de defensa.\" }",
+                                                                   "raw":  "{ \"tipo\": \"Resolución rectoral\", \"hechos\": \"El estudiante [ESTUDIANTE] agredió a un compañero el [FECHA]. Se garantizó el derecho de defensa.\" }",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -911,7 +911,7 @@
                      "name":  "3. Adjuntos cifrados (RF-14, RF-15)",
                      "item":  [
                                   {
-                                      "name":  "Subir adjunto (PDF, PNG o JPG, mÃ¡x. 5 MB)",
+                                      "name":  "Subir adjunto (PDF, PNG o JPG, máx. 5 MB)",
                                       "request":  {
                                                       "method":  "POST",
                                                       "header":  [
@@ -955,7 +955,7 @@
                                                 ]
                                   },
                                   {
-                                      "name":  "Descargar adjunto (solo el dueÃ±o)",
+                                      "name":  "Descargar adjunto (solo el dueño)",
                                       "request":  {
                                                       "method":  "GET",
                                                       "header":  [
@@ -1019,10 +1019,10 @@
                               ]
                  },
                  {
-                     "name":  "4. Planes, suscripciÃ³n y pagos (RF-12, RF-13)",
+                     "name":  "4. Planes, suscripción y pagos (RF-12, RF-13)",
                      "item":  [
                                   {
-                                      "name":  "Ver planes (pÃºblico)",
+                                      "name":  "Ver planes (público)",
                                       "request":  {
                                                       "method":  "GET",
                                                       "header":  [
@@ -1055,7 +1055,7 @@
                                                 ]
                                   },
                                   {
-                                      "name":  "Mi suscripciÃ³n",
+                                      "name":  "Mi suscripción",
                                       "request":  {
                                                       "method":  "GET",
                                                       "header":  [
@@ -1150,7 +1150,7 @@
                                                                                "confirmar"
                                                                            ]
                                                               },
-                                                      "description":  "Al volver de Wompi llega ?id=\u003ctransacciÃ³n\u003e. El servidor la verifica con Wompi: nunca confÃ­a en el navegador.",
+                                                      "description":  "Al volver de Wompi llega ?id=\u003ctransacción\u003e. El servidor la verifica con Wompi: nunca confía en el navegador.",
                                                       "body":  {
                                                                    "mode":  "raw",
                                                                    "raw":  "{ \"transactionId\": \"ID_DE_LA_TRANSACCION\" }",
@@ -1165,7 +1165,7 @@
                               ]
                  },
                  {
-                     "name":  "5. AdministraciÃ³n (solo ADMIN, RF-08)",
+                     "name":  "5. Administración (solo ADMIN, RF-08)",
                      "item":  [
                                   {
                                       "name":  "Listar usuarios",
@@ -1185,7 +1185,7 @@
                                                                                "usuarios"
                                                                            ]
                                                               },
-                                                      "description":  "Inicia sesiÃ³n primero con una cuenta ADMIN. Un usuario normal recibe 403."
+                                                      "description":  "Inicia sesión primero con una cuenta ADMIN. Un usuario normal recibe 403."
                                                   },
                                       "event":  [
                                                     {
@@ -1367,7 +1367,7 @@
                                                               },
                                                       "body":  {
                                                                    "mode":  "raw",
-                                                                   "raw":  "{ \"label\": \"Plan BÃ¡sico\", \"priceCop\": 20000, \"quota\": 100, \"rag\": false, \"active\": true }",
+                                                                   "raw":  "{ \"label\": \"Plan Básico\", \"priceCop\": 20000, \"quota\": 100, \"rag\": false, \"active\": true }",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -1451,7 +1451,7 @@
                                                   }
                                   },
                                   {
-                                      "name":  "BitÃ¡cora de seguridad",
+                                      "name":  "Bitácora de seguridad",
                                       "request":  {
                                                       "method":  "GET",
                                                       "header":  [

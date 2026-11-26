@@ -1,4 +1,4 @@
-import { api, restoreSession, toast, fmtDate, fmtDateTime, fmtCop } from "/js/api.js";
+import { api, restoreSession, logout, toast, fmtDate, fmtDateTime, fmtCop } from "/js/api.js";
 
 const $ = (id) => document.getElementById(id);
 const STATUS = { PAID: "Pagado", PENDING: "Pendiente", DECLINED: "Rechazado" };
@@ -63,6 +63,114 @@ async function openPlans(current) {
   $("plans-dialog").showModal();
 }
 
+
+/* ---------- Seguridad: verificación en dos pasos ---------- */
+let tfaOn = false;
+let recoveryCodes = [];
+
+function renderTwoFactor(enabled) {
+  tfaOn = enabled;
+  const pill = $("tfa-pill");
+  pill.textContent = enabled ? "Activada" : "Desactivada";
+  pill.classList.toggle("on", enabled);
+  const btn = $("btn-tfa");
+  btn.hidden = false;
+  btn.textContent = enabled ? "Desactivar" : "Activar";
+  btn.classList.toggle("outline", enabled);
+}
+
+$("btn-tfa").addEventListener("click", async () => {
+  if (tfaOn) { $("tfa-off-form").reset(); $("tfa-off-msg").textContent = ""; $("tfa-off-dialog").showModal(); return; }
+  try {
+    const setup = await api("/api/auth/2fa/setup", { method: "POST" });
+    $("tfa-qr").src = setup.qr;
+    $("tfa-secret").textContent = setup.secret.replace(/(.{4})/g, "$1 ").trim();
+    $("tfa-step-1").hidden = false;
+    $("tfa-step-2").hidden = true;
+    $("tfa-enable-form").reset();
+    $("tfa-enable-msg").textContent = "";
+    $("tfa-dialog").showModal();
+    $("tfa-enable-code").focus();
+  } catch (e) { toast(e.message); }
+});
+
+$("tfa-enable-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("tfa-enable-msg");
+  msg.className = "msg"; msg.textContent = "";
+  try {
+    const res = await api("/api/auth/2fa/enable", { method: "POST", body: { code: $("tfa-enable-code").value } });
+    recoveryCodes = res.codes;
+    const ul = $("tfa-codes");
+    ul.innerHTML = "";
+    for (const c of recoveryCodes) { const li = document.createElement("li"); li.textContent = c; ul.append(li); }
+    $("tfa-step-1").hidden = true;
+    $("tfa-step-2").hidden = false;
+    $("tfa-dialog-title").textContent = "Guarda tus códigos de recuperación";
+    renderTwoFactor(true);
+  } catch (err) { msg.className = "msg error"; msg.textContent = err.message; }
+});
+
+$("tfa-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(recoveryCodes.join("\n")); toast("Códigos copiados"); } catch { toast("No se pudo copiar. Selecciónalos y cópialos a mano."); }
+});
+$("tfa-download").addEventListener("click", () => {
+  const blob = new Blob(["Códigos de recuperación de Tiza IA\nCada código sirve una sola vez.\n\n" + recoveryCodes.join("\n") + "\n"], { type: "text/plain" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "codigos-recuperacion-tiza-ia.txt";
+  document.body.append(a); a.click(); a.remove();
+});
+// Esc no debe cerrar el diálogo mientras se muestran los códigos: son la única vez que se ven
+$("tfa-dialog").addEventListener("cancel", (e) => { if (!$("tfa-step-2").hidden) { e.preventDefault(); toast("Guarda tus códigos y pulsa «Ya los guardé»."); } });
+$("tfa-done").addEventListener("click", () => { recoveryCodes = []; $("tfa-codes").innerHTML = ""; $("tfa-dialog").close(); toast("Verificación en dos pasos activada"); });
+
+$("tfa-off-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("tfa-off-msg");
+  msg.className = "msg"; msg.textContent = "";
+  try {
+    await api("/api/auth/2fa/disable", { method: "POST", body: { password: $("tfa-off-password").value, code: $("tfa-off-code").value } });
+    $("tfa-off-dialog").close();
+    renderTwoFactor(false);
+    toast("Verificación en dos pasos desactivada");
+  } catch (err) { msg.className = "msg error"; msg.textContent = err.message; }
+});
+
+/* ---------- Seguridad: sesiones activas ---------- */
+async function loadSessions() {
+  const list = await api("/api/auth/sessions");
+  const ul = $("sessions");
+  ul.innerHTML = "";
+  $("btn-close-others").hidden = list.length < 2;
+  for (const s of list) {
+    const li = document.createElement("li");
+    const info = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = s.device;
+    info.append(name);
+    if (s.current) { const pill = document.createElement("span"); pill.className = "status-pill on"; pill.textContent = "Esta sesión"; info.append(" ", pill); }
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = `${s.ip || "IP desconocida"} · abierta el ${fmtDateTime(s.startedAt)} · última actividad ${fmtDateTime(s.lastSeenAt)}`;
+    info.append(meta);
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "btn small outline";
+    btn.textContent = s.current ? "Cerrar sesión" : "Cerrar";
+    btn.setAttribute("aria-label", `${s.current ? "Cerrar esta sesión" : "Cerrar la sesión de"} ${s.device}`);
+    btn.addEventListener("click", async () => {
+      if (s.current) return logout();
+      try { await api(`/api/auth/sessions/${encodeURIComponent(s.id)}`, { method: "DELETE" }); toast("Sesión cerrada"); loadSessions(); }
+      catch (e) { toast(e.message); }
+    });
+    li.append(info, btn);
+    ul.append(li);
+  }
+}
+$("btn-close-others").addEventListener("click", async () => {
+  if (!confirm("¿Cerrar la sesión en todos los demás dispositivos?")) return;
+  try { const r = await api("/api/auth/sessions", { method: "DELETE" }); toast(`Se cerraron ${r.closed} sesión(es)`); loadSessions(); }
+  catch (e) { toast(e.message); }
+});
 document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
 
 (async () => {
@@ -70,5 +178,7 @@ document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListen
   if (!user) { location.href = "/acceso.html"; return; }
   const sub = await api("/api/suscripcion");
   renderSubscription(sub);
+  renderTwoFactor(sub.user.twoFactorEnabled);
+  await loadSessions();
   $("btn-renew").addEventListener("click", () => openPlans(sub.user).catch((e) => toast(e.message)));
 })().catch((e) => toast(e.message));

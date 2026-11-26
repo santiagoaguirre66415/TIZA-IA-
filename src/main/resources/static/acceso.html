@@ -48,7 +48,7 @@
           <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="register-form">Crear cuenta</button>
         </div>
 
-        <form id="login-form" novalidate>
+        <form id="login-form" role="tabpanel" aria-labelledby="tab-login" novalidate>
           <label for="login-email">Correo</label>
           <input id="login-email" type="email" autocomplete="username" required>
           <label for="login-password">Contraseña</label>
@@ -57,7 +57,7 @@
           <p class="hint"><a href="/recuperar.html">¿Olvidaste tu contraseña?</a></p>
         </form>
 
-        <form id="register-form" hidden novalidate>
+        <form id="register-form" role="tabpanel" aria-labelledby="tab-register" hidden novalidate>
           <label for="reg-name">Nombre</label>
           <input id="reg-name" type="text" autocomplete="name" maxlength="120" required>
           <label for="reg-institution">Institución educativa</label>
@@ -73,6 +73,21 @@
           </label>
           <button class="btn" type="submit">Crear cuenta</button>
         </form>
+
+                <form id="tfa-form" hidden novalidate>
+          <h3 class="step-title">Verificación en dos pasos</h3>
+          <p class="hint">Escribe el código de 6 dígitos de tu app autenticadora o uno de tus códigos de recuperación.</p>
+          <label for="tfa-code">Código de verificación</label>
+          <input id="tfa-code" type="text" inputmode="text" autocomplete="one-time-code" maxlength="20" autocapitalize="characters" required>
+          <button class="btn" type="submit">Verificar</button>
+          <p class="hint"><button type="button" id="tfa-back" class="link-btn">Volver a ingresar</button></p>
+        </form>
+
+        <div id="oidc-box" hidden>
+          <p class="hint" aria-hidden="true">o</p>
+          <a id="oidc-btn" class="btn outline block" href="/api/auth/oidc/start">Continuar con Auth0</a>
+          <p class="hint">Al continuar aceptas los <a href="/terminos.html" target="_blank" rel="noopener">términos</a> y la <a href="/privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</p>
+        </div>
 
         <p id="msg" class="msg" role="alert"></p>
       </div>

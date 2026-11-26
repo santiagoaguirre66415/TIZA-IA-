@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Envía a Tiza IA un evento de Wompi firmado, igual que lo haría Wompi, para comprobar el webhook.
 .DESCRIPTION

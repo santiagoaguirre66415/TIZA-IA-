@@ -37,12 +37,81 @@
     <h2 class="section-title">Historial de pagos</h2>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Fecha</th><th>Plan</th><th>Monto</th><th>Estado</th><th>Referencia</th></tr></thead>
+        <caption class="sr-only">Historial de pagos</caption><thead><tr><th scope="col">Fecha</th><th scope="col">Plan</th><th scope="col">Monto</th><th scope="col">Estado</th><th scope="col">Referencia</th></tr></thead>
         <tbody id="payments"></tbody>
       </table>
     </div>
     <p id="payments-empty" class="empty" hidden>Aún no tienes pagos.</p>
+    <h2 class="section-title" id="seguridad">Seguridad de tu cuenta</h2>
+
+    <section class="sec-card" aria-labelledby="tfa-title">
+      <div class="sec-row">
+        <div>
+          <h3 id="tfa-title">Verificación en dos pasos <span id="tfa-pill" class="status-pill">Cargando…</span></h3>
+          <p id="tfa-help" class="hint">Además de la contraseña, te pide un código de tu teléfono al ingresar. Protege tu cuenta aunque alguien conozca tu contraseña.</p>
+        </div>
+        <button id="btn-tfa" class="btn" type="button" hidden></button>
+      </div>
+    </section>
+
+    <section class="sec-card" aria-labelledby="ses-title">
+      <div class="sec-row">
+        <div>
+          <h3 id="ses-title">Sesiones activas</h3>
+          <p class="hint">Los dispositivos donde tu cuenta está abierta. Cierra los que no reconozcas.</p>
+        </div>
+        <button id="btn-close-others" class="btn small outline" type="button" hidden>Cerrar las demás</button>
+      </div>
+      <ul id="sessions" class="session-list"></ul>
+    </section>
   </main>
+
+  <dialog id="tfa-dialog" aria-labelledby="tfa-dialog-title">
+    <h2 id="tfa-dialog-title">Activar la verificación en dos pasos</h2>
+    <div id="tfa-step-1">
+      <ol>
+        <li>Instala una app autenticadora (Google Authenticator, Microsoft Authenticator, Authy o 1Password).</li>
+        <li>Escanea este código QR con la app.</li>
+        <li>Escribe el código de 6 dígitos que te muestra.</li>
+      </ol>
+      <img id="tfa-qr" class="qr" alt="Código QR para tu app autenticadora" width="220" height="220">
+      <p>¿No puedes escanearlo? Escribe esta clave en la app: <span id="tfa-secret" class="secret"></span></p>
+      <form id="tfa-enable-form" novalidate>
+        <label for="tfa-enable-code">Código de 6 dígitos</label>
+        <input id="tfa-enable-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+        <p id="tfa-enable-msg" class="msg" role="alert"></p>
+        <div class="dialog-actions">
+          <button class="btn outline" type="button" data-close>Cancelar</button>
+          <button class="btn" type="submit">Activar</button>
+        </div>
+      </form>
+    </div>
+    <div id="tfa-step-2" hidden>
+      <p><strong>¡Listo!</strong> Guarda estos códigos de recuperación en un lugar seguro. Cada uno sirve <strong>una sola vez</strong> si pierdes tu teléfono. No volveremos a mostrarlos.</p>
+      <ul id="tfa-codes" class="codes" aria-label="Códigos de recuperación"></ul>
+      <div class="dialog-actions">
+        <button id="tfa-copy" class="btn outline" type="button">Copiar</button>
+        <button id="tfa-download" class="btn outline" type="button">Descargar</button>
+        <button id="tfa-done" class="btn" type="button">Ya los guardé</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="tfa-off-dialog" aria-labelledby="tfa-off-title">
+    <h2 id="tfa-off-title">Desactivar la verificación en dos pasos</h2>
+    <p class="sub">Para confirmar que eres tú, escribe tu contraseña y un código de tu app (o uno de recuperación).</p>
+    <form id="tfa-off-form" novalidate>
+      <label for="tfa-off-password">Contraseña</label>
+      <input id="tfa-off-password" type="password" autocomplete="current-password" required>
+      <label for="tfa-off-code">Código</label>
+      <input id="tfa-off-code" type="text" autocomplete="one-time-code" maxlength="20" required>
+      <p id="tfa-off-msg" class="msg" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="btn outline" type="button" data-close>Cancelar</button>
+        <button class="btn" type="submit">Desactivar</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="plans-dialog" aria-labelledby="plans-title">
     <h2 id="plans-title">Elige tu plan</h2>

@@ -62,6 +62,39 @@ export async function api(path, { method = "GET", body } = {}) {
   return parse(res);
 }
 
+/**
+ * POST que devuelve Server-Sent Events (la respuesta de la IA por trozos). Se usa fetch y no EventSource porque este solo
+ * admite GET y no puede enviar el token. Llama a onEvent(nombre, datos) por cada evento; si el servidor responde con un
+ * error HTTP normal (402, 404...) lanza un Error con .status antes de empezar.
+ */
+export async function apiStream(path, body, onEvent) {
+  const res = await authed(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    const err = new Error((data && data.error) || "Error " + res.status);
+    err.status = res.status;
+    throw err;
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  const flush = (frame) => {
+    let name = "message", data = "";
+    for (const line of frame.split("\n")) {
+      if (line.startsWith("event: ")) name = line.slice(7);
+      else if (line.startsWith("data: ")) data += line.slice(6);
+    }
+    if (data) onEvent(name, JSON.parse(data));
+  };
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let i;
+    while ((i = buffer.indexOf("\n\n")) >= 0) { flush(buffer.slice(0, i)); buffer = buffer.slice(i + 2); }
+  }
+  if (buffer.trim()) flush(buffer);
+}
 /** Subida multipart (el navegador pone el Content-Type con su boundary). */
 export async function apiUpload(path, formData) {
   return parse(await authed(path, { method: "POST", body: formData }));

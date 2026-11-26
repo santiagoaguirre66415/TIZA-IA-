@@ -28,18 +28,30 @@ public class DocumentExporter {
     static final String DISCLAIMER = "Borrador generado con Tiza IA. Es orientación general: revísalo con un abogado antes de firmarlo o usarlo.";
     private static final Charset CP1252 = Charset.forName("windows-1252");
 
-    private enum Kind { TITLE, HEADING, BULLET, NUMBERED, PARAGRAPH }
-    private record Block(Kind kind, String text) {}
+    private enum Kind { TITLE, HEADING, BULLET, NUMBERED, PARAGRAPH, TABLE }
+    private record Block(Kind kind, String text, List<List<String>> rows) {
+        Block(Kind kind, String text) { this(kind, text, null); }
+    }
     private record Run(String text, boolean bold) {}
 
     // ---------- Análisis del texto ----------
 
     static List<Block> parse(String text) {
         List<Block> blocks = new ArrayList<>();
-        for (String raw : text.replace("\r", "").split("\n")) {
-            String line = raw.strip();
+        String[] lines = text.replace("\r", "").split("\n");
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i].strip();
             if (line.isEmpty()) continue;
-            if (line.matches("^#{1,4}\\s+.*")) blocks.add(new Block(Kind.HEADING, line.replaceFirst("^#{1,4}\\s+", "")));
+            // Tabla de Markdown: fila de títulos + fila separadora (|---|---|) + filas
+            if (line.startsWith("|") && i + 1 < lines.length && isSeparator(lines[i + 1].strip())) {
+                List<List<String>> rows = new ArrayList<>();
+                rows.add(splitRow(line));
+                i += 2;
+                while (i < lines.length && lines[i].strip().startsWith("|")) rows.add(splitRow(lines[i++].strip()));
+                i--;
+                blocks.add(new Block(Kind.TABLE, "", rows));
+            }
+            else if (line.matches("^#{1,4}\\s+.*")) blocks.add(new Block(Kind.HEADING, line.replaceFirst("^#{1,4}\\s+", "")));
             else if (line.matches("^[-*•]\\s+.*")) blocks.add(new Block(Kind.BULLET, line.replaceFirst("^[-*•]\\s+", "")));
             else if (line.matches("^\\d+[.)]\\s+.*")) blocks.add(new Block(Kind.NUMBERED, line));
             else blocks.add(new Block(Kind.PARAGRAPH, line));
@@ -47,6 +59,18 @@ public class DocumentExporter {
         return blocks;
     }
 
+    private static boolean isSeparator(String line) {
+        return line.matches("^\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?$");
+    }
+
+    private static List<String> splitRow(String line) {
+        String inner = line.strip();
+        if (inner.startsWith("|")) inner = inner.substring(1);
+        if (inner.endsWith("|")) inner = inner.substring(0, inner.length() - 1);
+        List<String> cells = new ArrayList<>();
+        for (String c : inner.split("\\|", -1)) cells.add(c.strip());
+        return cells;
+    }
     /** Separa **negrita** y quita las comillas invertidas del Markdown. */
     static List<Run> runs(String text) {
         List<Run> out = new ArrayList<>();
@@ -77,7 +101,9 @@ public class DocumentExporter {
             head.setSpacingAfter(14);
             doc.add(head);
 
+            Font cellNormal = new Font(regular, 10), cellBold = new Font(boldFont, 10);
             for (Block b : parse(text)) {
+                if (b.kind() == Kind.TABLE) { doc.add(pdfTable(b.rows(), cellNormal, cellBold)); continue; }
                 Paragraph p = new Paragraph();
                 p.setLeading(15);
                 p.setSpacingAfter(b.kind() == Kind.HEADING ? 4 : 7);
@@ -128,6 +154,7 @@ public class DocumentExporter {
                     body.append(paragraph(rs, 22, 360, 100));
                 }
                 case NUMBERED -> body.append(paragraph(runs(b.text()), 22, 180, 100));
+                case TABLE -> body.append(docxTable(b.rows()));
                 default -> body.append(paragraph(runs(b.text()), 22, 0, 140));
             }
         }
@@ -160,6 +187,55 @@ public class DocumentExporter {
         }
     }
 
+    // ---------- Tablas ----------
+
+    private static int columns(List<List<String>> rows) { return rows.stream().mapToInt(List::size).max().orElse(1); }
+
+    private static com.lowagie.text.pdf.PdfPTable pdfTable(List<List<String>> rows, Font normal, Font bold) {
+        int cols = columns(rows);
+        var table = new com.lowagie.text.pdf.PdfPTable(cols);
+        table.setWidthPercentage(100);
+        table.setSpacingBefore(4);
+        table.setSpacingAfter(10);
+        for (int r = 0; r < rows.size(); r++) {
+            for (int c = 0; c < cols; c++) {
+                String txt = c < rows.get(r).size() ? rows.get(r).get(c) : "";
+                var phrase = new com.lowagie.text.Phrase();
+                for (Run run : runs(txt)) phrase.add(new Chunk(clean(run.text()), (r == 0 || run.bold()) ? bold : normal));
+                var cell = new com.lowagie.text.pdf.PdfPCell(phrase);
+                cell.setPadding(5);
+                if (r == 0) cell.setBackgroundColor(new java.awt.Color(0xE6, 0xEF, 0xE9));
+                table.addCell(cell);
+            }
+        }
+        table.setHeaderRows(1); // si la tabla salta de página, repite los títulos
+        return table;
+    }
+
+    private static String docxTable(List<List<String>> rows) {
+        int cols = columns(rows);
+        int width = 9638 / cols;
+        String line = "w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"999999\"";
+        StringBuilder sb = new StringBuilder("<w:tbl><w:tblPr><w:tblW w:w=\"9638\" w:type=\"dxa\"/><w:tblBorders>");
+        for (String side : new String[] {"top", "left", "bottom", "right", "insideH", "insideV"}) sb.append("<w:").append(side).append(' ').append(line).append("/>");
+        sb.append("</w:tblBorders><w:tblCellMar><w:left w:w=\"100\" w:type=\"dxa\"/><w:right w:w=\"100\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr><w:tblGrid>");
+        for (int c = 0; c < cols; c++) sb.append("<w:gridCol w:w=\"").append(width).append("\"/>");
+        sb.append("</w:tblGrid>");
+        for (int r = 0; r < rows.size(); r++) {
+            sb.append("<w:tr>");
+            for (int c = 0; c < cols; c++) {
+                String txt = c < rows.get(r).size() ? rows.get(r).get(c) : "";
+                List<Run> rs = new ArrayList<>();
+                for (Run run : runs(txt)) rs.add(r == 0 ? new Run(run.text(), true) : run);
+                if (rs.isEmpty()) rs.add(new Run("", false));
+                sb.append("<w:tc><w:tcPr><w:tcW w:w=\"").append(width).append("\" w:type=\"dxa\"/>");
+                if (r == 0) sb.append("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"E6EFE9\"/>");
+                sb.append("</w:tcPr>").append(paragraph(rs, 20, 0, 40)).append("</w:tc>");
+            }
+            sb.append("</w:tr>");
+        }
+        return sb.append("</w:tbl>").append(paragraph(List.of(new Run("", false)), 12, 0, 60)).toString(); // Word exige un párrafo tras la tabla
+    }
     private static String paragraph(List<Run> runs, int halfPoints, int indentLeft, int spaceAfter) {
         return paragraph(runs, halfPoints, indentLeft, spaceAfter, false);
     }

@@ -59,44 +59,64 @@ public class ConsultaService {
         this.tx = new TransactionTemplate(tm);
     }
 
+    /**
+     * Una consulta ya comprobada y con su consulta del cupo reservada, lista para generarse. Separar "comprobar y reservar"
+     * de "generar" permite responder 402/404/400 como HTTP normal antes de abrir un flujo (streaming).
+     */
+    public record Ticket(AppUser user, Long userId, Long conversationId, String stored, String effective, String system,
+                         String title, List<Long> attachmentIds) {}
+
     public AskResponse ask(Long userId, Long conversationId, String prompt, List<Long> attachmentIds) {
+        return complete(begin(userId, conversationId, prompt, attachmentIds), null);
+    }
+
+    /** Comprueba el plan, prepara adjuntos y RAG y reserva 1 consulta del cupo. */
+    public Ticket begin(Long userId, Long conversationId, String prompt, List<Long> attachmentIds) {
         AppUser user = requireActivePlan(userId);
         // El texto de los PDF adjuntos viaja a la IA junto con la pregunta; lo guardado (y visible) es solo la pregunta.
         AttachmentService.Prepared prep = attachments.prepare(userId, attachmentIds);
         // El Plan Avanzado consulta además la base de conocimiento jurídica (RAG).
         String rag = user.getPlan().isRag() ? knowledge.contextFor(prompt, 3) : "";
-        return askWith(userId, conversationId, prompt, prompt + prep.context() + rag, SYSTEM_PROMPT, titleFrom(prompt), prep.ids());
+        return beginWith(userId, conversationId, prompt, prompt + prep.context() + rag, SYSTEM_PROMPT, titleFrom(prompt), prep.ids());
     }
 
     AskResponse askWith(Long userId, Long conversationId, String storedPrompt, String effectivePrompt,
                         String system, String newTitle) {
-        return askWith(userId, conversationId, storedPrompt, effectivePrompt, system, newTitle, List.of());
+        return complete(beginWith(userId, conversationId, storedPrompt, effectivePrompt, system, newTitle, List.of()), null);
     }
 
     /**
      * @param storedPrompt    lo que se guarda (cifrado) y ve el usuario en su historial
      * @param effectivePrompt lo que realmente se envía a la IA (puede incluir contexto RAG o texto de adjuntos)
      */
-    AskResponse askWith(Long userId, Long conversationId, String storedPrompt, String effectivePrompt,
-                        String system, String newTitle, List<Long> attachmentIds) {
+    Ticket beginWith(Long userId, Long conversationId, String storedPrompt, String effectivePrompt,
+                     String system, String newTitle, List<Long> attachmentIds) {
         AppUser user = requireActivePlan(userId);
-
         // Se reserva 1 consulta del cupo antes de llamar a la IA (atómico: peticiones simultáneas no lo superan).
         int quota = user.getPlan().getQuota();
         if (users.reserveQuery(userId, quota) == 0) {
             throw new ApiException(402, "Alcanzaste el límite de " + quota + " consultas de tu plan este periodo. "
                     + "Renueva tu plan para seguir consultando.");
         }
+        return new Ticket(user, userId, conversationId, storedPrompt, effectivePrompt, system, newTitle, attachmentIds);
+    }
+
+    /**
+     * Genera la respuesta y la guarda. Con {@code sink} la respuesta llega por trozos (streaming); sin él, de una vez.
+     * Si algo falla se devuelve la consulta al cupo: una respuesta que no se entregó no se cobra.
+     */
+    public AskResponse complete(Ticket t, java.util.function.Consumer<String> sink) {
         try {
-            return answer(user, userId, conversationId, storedPrompt, effectivePrompt, system, newTitle, attachmentIds);
+            return answer(t.user(), t.userId(), t.conversationId(), t.stored(), t.effective(), t.system(), t.title(),
+                    t.attachmentIds(), sink);
         } catch (RuntimeException e) {
-            users.refundQuery(userId); // si la consulta no se pudo atender, no se descuenta del cupo
+            users.refundQuery(t.userId());
             throw e;
         }
     }
-
     private AskResponse answer(AppUser user, Long userId, Long conversationId, String storedPrompt,
-                               String effectivePrompt, String system, String newTitle, List<Long> attachmentIds) {
+                               String effectivePrompt, String system, String newTitle, List<Long> attachmentIds,
+                               java.util.function.Consumer<String> sink) {
         List<Turn> turns = new ArrayList<>();
         if (conversationId != null) {
             Conversation conv = conversations.findByIdAndOwnerId(conversationId, userId)
@@ -111,7 +131,7 @@ public class ConsultaService {
         turns.add(new Turn("user", Anonymizer.mask(effectivePrompt)));
 
         // La llamada a la IA se hace fuera de cualquier transacción para no retener conexiones de BD.
-        String answer = gemini.generate(system, turns);
+        String answer = sink == null ? gemini.generate(system, turns) : gemini.stream(system, turns, sink);
 
         return tx.execute(status -> {
             Conversation conv = conversationId == null

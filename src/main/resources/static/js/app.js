@@ -1,4 +1,4 @@
-import { api, apiUpload, downloadFile, restoreSession, logout, toast, fmtDate, fmtCop, fmtSize } from "/js/api.js";
+import { api, apiStream, apiUpload, downloadFile, restoreSession, logout, toast, fmtDate, fmtCop, fmtSize } from "/js/api.js";
 
 const $ = (id) => document.getElementById(id);
 let me = null;
@@ -16,25 +16,53 @@ function escapeHtml(s) {
 }
 function inline(s) { return s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>"); }
 
-/** Markdown mínimo (títulos, listas, negrita). Todo el HTML se escapa antes de aplicar formato. */
-function md(text) {
-  const blocks = escapeHtml(text.trim()).split(/\n{2,}/);
-  return blocks.map((block) => {
-    const lines = block.split("\n");
-    if (lines.every((l) => /^\s*[-*•]\s+/.test(l))) {
-      return "<ul>" + lines.map((l) => `<li>${inline(l.replace(/^\s*[-*•]\s+/, ""))}</li>`).join("") + "</ul>";
-    }
-    if (lines.every((l) => /^\s*\d+[.)]\s+/.test(l))) {
-      return "<ol>" + lines.map((l) => `<li>${inline(l.replace(/^\s*\d+[.)]\s+/, ""))}</li>`).join("") + "</ol>";
-    }
-    if (/^#{1,4}\s+/.test(lines[0])) {
-      const head = `<h4>${inline(lines[0].replace(/^#{1,4}\s+/, ""))}</h4>`;
-      return head + (lines.length > 1 ? `<p>${inline(lines.slice(1).join("<br>"))}</p>` : "");
-    }
-    return `<p>${inline(lines.join("<br>"))}</p>`;
-  }).join("");
+/** Markdown mínimo (títulos, listas, tablas, negrita). Todo el HTML se escapa antes de aplicar formato. */
+const TABLE_SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+const isTableStart = (lines, i) => /^\s*\|/.test(lines[i]) && i + 1 < lines.length && TABLE_SEP.test(lines[i + 1]);
+const rowCells = (line) => { let s = line.trim(); if (s.startsWith("|")) s = s.slice(1); if (s.endsWith("|")) s = s.slice(0, -1); return s.split("|").map((c) => c.trim()); };
+
+function renderTable(lines, start) {
+  const head = rowCells(lines[start]);
+  const align = rowCells(lines[start + 1]).map((c) => (c.startsWith(":") && c.endsWith(":") ? "al-c" : c.endsWith(":") ? "al-r" : ""));
+  const cls = (i) => (align[i] ? ` class="${align[i]}"` : "");
+  let i = start + 2;
+  const body = [];
+  while (i < lines.length && /^\s*\|/.test(lines[i])) {
+    const cells = rowCells(lines[i]);
+    body.push("<tr>" + head.map((_, c) => `<td${cls(c)}>${inline(cells[c] ?? "")}</td>`).join("") + "</tr>");
+    i++;
+  }
+  const html = `<div class="table-scroll" role="region" aria-label="Tabla" tabindex="0"><table><thead><tr>`
+    + head.map((h, c) => `<th scope="col"${cls(c)}>${inline(h)}</th>`).join("") + `</tr></thead><tbody>${body.join("")}</tbody></table></div>`;
+  return { html, next: i };
 }
 
+function md(text) {
+  const lines = escapeHtml(text.trim()).split("\n");
+  const out = [];
+  const special = (l) => /^#{1,4}\s+/.test(l) || /^\s*[-*•]\s+/.test(l) || /^\s*\d+[.)]\s+/.test(l) || /^\s*\|/.test(l);
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    if (isTableStart(lines, i)) { const t = renderTable(lines, i); out.push(t.html); i = t.next; continue; }
+    if (/^#{1,4}\s+/.test(line)) { out.push(`<h4>${inline(line.replace(/^#{1,4}\s+/, ""))}</h4>`); i++; continue; }
+    if (/^\s*[-*•]\s+/.test(line)) {
+      const items = [];
+      while (i < lines.length && /^\s*[-*•]\s+/.test(lines[i])) items.push(`<li>${inline(lines[i++].replace(/^\s*[-*•]\s+/, ""))}</li>`);
+      out.push("<ul>" + items.join("") + "</ul>"); continue;
+    }
+    if (/^\s*\d+[.)]\s+/.test(line)) {
+      const items = [];
+      while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) items.push(`<li>${inline(lines[i++].replace(/^\s*\d+[.)]\s+/, ""))}</li>`);
+      out.push("<ol>" + items.join("") + "</ol>"); continue;
+    }
+    const para = [];
+    while (i < lines.length && lines[i].trim() && !(para.length && special(lines[i]))) para.push(lines[i++]);
+    out.push(`<p>${inline(para.join("\n").split("\n").join("<br>"))}</p>`);
+  }
+  return out.join("");
+}
 /* ---------- Render de mensajes ---------- */
 function clearThread() { $("thread").innerHTML = ""; }
 /** Archivos adjuntos de un mensaje del usuario (se descargan con el token, por eso son botones). */
@@ -83,6 +111,11 @@ function addMessage(kind, text, extra = "", meta = {}) {
   else if (extra.includes("thinking")) bubble.innerHTML = 'Analizando tu consulta<span class="dots"></span>';
   else if (extra.includes("error")) bubble.textContent = text;
   else bubble.innerHTML = md(text);
+  // Quién habla no puede depender solo del color y la posición: el lector de pantalla lo anuncia.
+  const who = document.createElement("span");
+  who.className = "sr-only";
+  who.textContent = kind === "user" ? "Tú: " : "Tiza IA: ";
+  bubble.prepend(who);
   if (kind === "user" && meta.attachments?.length) bubble.append(attachmentList(meta.attachments));
   if (kind === "model" && meta.id && !extra) bubble.append(messageActions(meta.id, text));
   row.append(bubble);
@@ -105,7 +138,7 @@ function renderHero() {
     <section class="hero">
       <img src="/img/icono.png" alt="">
       <p class="eyebrow">Asesoría legal educativa</p>
-      <h1>Orientación legal para una educación más segura</h1>
+      <h2>Orientación legal para una educación más segura</h2>
       <p>Consulta sobre convivencia escolar, debido proceso, manual de convivencia y protección de menores. Cada caso conserva su propio contexto.</p>
     </section>
     <section class="suggest">
@@ -180,7 +213,11 @@ async function loadHistory() {
   markCurrent();
 }
 function markCurrent() {
-  document.querySelectorAll("#history .open").forEach((b) => b.classList.toggle("current", Number(b.dataset.id) === currentId));
+  document.querySelectorAll("#history .open").forEach((b) => {
+    const current = Number(b.dataset.id) === currentId;
+    b.classList.toggle("current", current);
+    if (current) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+  });
 }
 async function openConversation(id) {
   try {
@@ -256,27 +293,47 @@ $("composer").addEventListener("submit", async (e) => {
   const files = attached.slice();
   addMessage("user", text, "", { attachments: files });
   const pending = addMessage("model", "", "thinking");
+  let row = null, bubble = null, acc = "", scheduled = false;
+  // La respuesta se pinta a medida que llega; un solo repintado por fotograma aunque lleguen muchos trozos
+  const paint = () => { scheduled = false; bubble.innerHTML = md(acc); $("messages").scrollTop = $("messages").scrollHeight; };
+  $("messages").setAttribute("aria-busy", "true"); // el lector de pantalla espera a que termine en vez de leer cada trozo
   try {
-    const res = await api("/api/consultas", { method: "POST",
-      body: { conversationId: currentId, prompt: text, attachmentIds: files.map((f) => f.id) } });
-    pending.remove();
-    addMessage("model", res.answer, "", { id: res.messageId });
-    attached.length = 0;
-    renderChips();
-    currentId = res.conversationId;
-    me.used += 1;
-    renderUser();
-    loadHistory();
+    await apiStream("/api/consultas/stream", { conversationId: currentId, prompt: text, attachmentIds: files.map((f) => f.id) }, (name, data) => {
+      if (name === "chunk") {
+        if (!row) {
+          pending.remove();
+          row = addMessage("model", "", "streaming");
+          bubble = row.querySelector(".bubble");
+        }
+        acc += data.t;
+        if (!scheduled) { scheduled = true; requestAnimationFrame(paint); }
+      } else if (name === "done") {
+        pending.remove();
+        row?.remove();
+        addMessage("model", data.answer, "", { id: data.messageId }); // versión final, con sus botones de copiar y descargar
+        attached.length = 0;
+        renderChips();
+        currentId = data.conversationId;
+        me.used += 1;
+        renderUser();
+        loadHistory();
+      } else if (name === "error") {
+        const err = new Error(data.error);
+        err.status = data.status;
+        throw err;
+      }
+    });
   } catch (err) {
     pending.remove();
+    row?.remove(); // se descarta la respuesta a medias: no se guardó ni se cobró
     addMessage("model", err.message, "error");
     if (err.status === 402) { api("/api/me").then((u) => { me = u; renderUser(); }).catch(() => {}); openPlans(); }
   } finally {
+    $("messages").removeAttribute("aria-busy");
     $("send").disabled = false;
     $("prompt").focus();
   }
-});
-$("btn-new").addEventListener("click", resetChat);
+});$("btn-new").addEventListener("click", resetChat);
 
 /* ---------- Planes y pagos ---------- */
 async function openPlans() {
@@ -350,7 +407,12 @@ function toggleSidebar(open) {
   $("btn-history").setAttribute("aria-expanded", String(open));
 }
 $("btn-history").addEventListener("click", () => toggleSidebar(!$("sidebar").classList.contains("open")));
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") toggleSidebar(false); });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  toggleSidebar(false);
+  const menu = $("account-menu");
+  if (menu.open) { menu.open = false; menu.querySelector("summary").focus(); } // Escape cierra el menú y devuelve el foco
+});
 $("sidebar").addEventListener("click", (e) => { if (e.target.closest("button.open, #btn-new")) toggleSidebar(false); });
 $("messages").addEventListener("click", () => toggleSidebar(false));
 

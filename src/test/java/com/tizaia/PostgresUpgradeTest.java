@@ -38,7 +38,7 @@ class PostgresUpgradeTest {
 
         var result = Flyway.configure().dataSource(ds).locations("classpath:db/migration")
                 .baselineOnMigrate(true).baselineVersion("1").load().migrate();
-        assertThat(result.migrationsExecuted).isEqualTo(5); // V2..V6 (V1 se adopta como línea base)
+        assertThat(result.migrationsExecuted).isEqualTo(7); // V2..V8 (V1 se adopta como línea base)
 
         try (Connection c = ds.getConnection(); Statement s = c.createStatement()) {
             ResultSet r = s.executeQuery("SELECT u.plan, u.period_used, u.token_version, u.enabled, p.label, p.monthly_quota "
@@ -53,10 +53,17 @@ class PostgresUpgradeTest {
             ResultSet v = s.executeQuery("SELECT email_verified FROM users WHERE email = 'viejo@demo.co'");
             assertThat(v.next()).isTrue();
             assertThat(v.getBoolean(1)).isTrue();
-            for (String table : new String[] {"email_tokens", "attachments", "knowledge_entries"}) {
+            for (String table : new String[] {"email_tokens", "attachments", "knowledge_entries", "recovery_codes"}) {
                 ResultSet t = s.executeQuery("SELECT count(*) FROM " + table);
                 assertThat(t.next()).isTrue();
             }
+            // V7: las cuentas existentes quedan sin 2FA y los tokens viejos conservan su fecha de inicio de sesión
+            ResultSet tf = s.executeQuery("SELECT two_factor_enabled, two_factor_last_step FROM users WHERE email = 'viejo@demo.co'");
+            assertThat(tf.next()).isTrue();
+            assertThat(tf.getBoolean(1)).isFalse();
+            assertThat(tf.getLong(2)).isZero();
+            ResultSet cols = s.executeQuery("SELECT user_agent, ip, family_created_at FROM refresh_tokens LIMIT 1");
+            assertThat(cols.getMetaData().getColumnCount()).isEqualTo(3);
             ResultSet k = s.executeQuery("SELECT source, active FROM knowledge_entries LIMIT 1");
             assertThat(k.getMetaData().getColumnCount()).isEqualTo(2);
 

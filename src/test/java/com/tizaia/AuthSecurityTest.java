@@ -94,6 +94,8 @@ class AuthSecurityTest extends ApiTestBase {
         mvc.perform(from(post("/api/auth/logout"), newIp()).cookie(c).header("X-Tiza-Client", "web"))
                 .andExpect(status().isNoContent());
         assertThat(refresh(c, true).getResponse().getStatus()).isEqualTo(401);
+        // El access token de esa sesión también deja de servir al instante (no hay que esperar a que venza)
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + token(reg))).andExpect(status().isUnauthorized());
     }
 
     @Test
