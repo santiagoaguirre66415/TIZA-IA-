@@ -6,31 +6,71 @@ spring:
     url: ${DB_URL:jdbc:h2:file:./data/tizadb;AUTO_SERVER=TRUE}
     username: ${DB_USER:sa}
     password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate           # el esquema lo gobiernan SOLO las migraciones de db/migration
     open-in-view: false
+  flyway:
+    enabled: true
+    # Bases creadas por el prototipo (Hibernate "update") se adoptan como V1 y reciben solo V2 en adelante.
+    baseline-on-migrate: true
+    baseline-version: 1
+  autoconfigure:
+    # La app autentica con JWT propio; evita el usuario en memoria con contraseña generada.
+    exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
   jackson:
     default-property-inclusion: non_null
+  servlet:
+    multipart:
+      max-request-size: 1MB
 
 server:
   port: ${PORT:8080}
+  forward-headers-strategy: native   # detrás del proxy de Railway: IP y esquema reales del cliente
+  shutdown: graceful
+  tomcat:
+    max-http-form-post-size: 64KB
   error:
     include-message: never
     include-stacktrace: never
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
 tiza:
   public-url: ${TIZA_PUBLIC_URL:http://localhost:8080}
   jwt:
-    secret: ${TIZA_JWT_SECRET:}          # >= 32 caracteres. Si se omite se genera uno local en ./data
-    expiration-minutes: 120
+    secret: ${TIZA_JWT_SECRET:}          # >= 32 caracteres. Si se omite se genera uno local en ./data (solo dev)
+    access-minutes: 15                   # access token de vida corta
+    refresh-days: 14                     # refresh token rotativo en cookie HttpOnly
   crypto:
-    master-key: ${TIZA_ENC_KEY:}         # Base64 de 32 bytes. Si se omite se genera uno local en ./data
+    master-key: ${TIZA_ENC_KEY:}         # Base64 de 32 bytes. Si se omite se genera uno local en ./data (solo dev)
   gemini:
     api-key: ${GEMINI_API_KEY:}          # Google AI Studio
     model: ${GEMINI_MODEL:gemini-2.5-flash}
-  stripe:
-    secret-key: ${STRIPE_SECRET_KEY:}    # sk_test_... ; vacío = pasarela simulada (solo desarrollo)
+  wompi:
+    public-key: ${TIZA_WOMPI_PUBLIC_KEY:}            # pub_test_... / pub_prod_...
+    integrity-secret: ${TIZA_WOMPI_INTEGRITY_SECRET:} # test_integrity_... / prod_integrity_...
+    events-secret: ${TIZA_WOMPI_EVENTS_SECRET:}       # test_events_... / prod_events_...
+    api-url: ${TIZA_WOMPI_API_URL:https://sandbox.wompi.co/v1}   # producción: https://production.wompi.co/v1
   admin:
     email: ${TIZA_ADMIN_EMAIL:admin@tiza.local}
     password: ${TIZA_ADMIN_PASSWORD:}
+
+---
+# Perfil de producción: SPRING_PROFILES_ACTIVE=prod. Falla al arrancar si falta algo crítico.
+spring:
+  config:
+    activate:
+      on-profile: prod
+logging:
+  level:
+    root: INFO

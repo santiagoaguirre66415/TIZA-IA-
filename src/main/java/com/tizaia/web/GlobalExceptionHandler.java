@@ -34,6 +34,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<Map<String, String>> other(Exception e) {
+        // Errores de HTTP de Spring (404 de ruta, 405, 415...) conservan su código en vez de volverse 500.
+        if (e instanceof org.springframework.web.ErrorResponse er && er.getStatusCode().is4xxClientError()) {
+            return ResponseEntity.status(er.getStatusCode()).body(Map.of("error", "Solicitud no válida"));
+        }
         log.error("Error no controlado", e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error", "Error interno del servidor"));
     }

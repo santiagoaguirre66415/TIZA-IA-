@@ -1,4 +1,4 @@
-import { api, session, toast, fmtDate, fmtCop } from "/js/api.js";
+import { api, restoreSession, logout, toast, fmtDate, fmtCop } from "/js/api.js";
 
 const $ = (id) => document.getElementById(id);
 let me = null;
@@ -244,27 +244,55 @@ $("doc-form").addEventListener("submit", async (e) => {
 });
 
 document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
-$("btn-logout").addEventListener("click", () => { session.clear(); location.href = "/index.html"; });
+$("btn-logout").addEventListener("click", logout);
+
+/* ---------- Cambio de contraseña ---------- */
+$("btn-account").addEventListener("click", () => { $("pwd-msg").textContent = ""; $("pwd-form").reset(); $("pwd-dialog").showModal(); });
+$("pwd-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("pwd-msg");
+  msg.className = "msg";
+  msg.textContent = "";
+  try {
+    await api("/api/auth/password", { method: "POST",
+      body: { currentPassword: $("pwd-current").value, newPassword: $("pwd-new").value } });
+    $("pwd-dialog").close();
+    toast("Contraseña actualizada. Se cerraron tus otras sesiones.");
+  } catch (err) {
+    msg.className = "msg error";
+    msg.textContent = err.message;
+  }
+});
+
+/* ---------- Retorno de la pasarela ---------- */
+/** Wompi vuelve con ?id=<transacción>. Se verifica en el servidor (nunca se confía en la URL) y, si sigue pendiente, se reintenta. */
+async function confirmPayment(id) {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      const res = await api("/api/pagos/confirmar", { method: "POST", body: { transactionId: id } });
+      me = res.user;
+      if (res.status === "PAID") { toast("¡Pago confirmado! Tu plan está activo."); return; }
+      if (res.status === "DECLINED") { toast("El pago no fue aprobado. Puedes intentarlo de nuevo."); return; }
+    } catch (e) {
+      if (e.status === 404) { toast(e.message); return; }
+    }
+    if (attempt === 0) toast("Estamos confirmando tu pago con el banco…");
+    await new Promise((r) => setTimeout(r, 4000));
+  }
+  toast("Tu pago sigue en proceso. Se activará automáticamente cuando el banco lo confirme.");
+}
 
 /* ---------- Inicio ---------- */
 async function init() {
-  if (!session.get()) { location.href = "/index.html"; return; }
-  me = await api("/api/me");
+  me = await restoreSession();
+  if (!me) { location.href = "/index.html"; return; }
 
-  // Retorno desde la pasarela: se confirma contra el servidor, no contra la URL.
   const params = new URLSearchParams(location.search);
+  const txId = params.get("id");
   const pago = params.get("pago");
-  if (pago === "ok" && params.get("session_id")) {
-    try {
-      me = await api("/api/pagos/confirmar", { method: "POST", body: { sessionId: params.get("session_id") } });
-      toast("¡Pago confirmado! Tu plan está activo.");
-    } catch (e) { toast(e.message); }
-  } else if (pago === "simulado-ok") {
-    toast("¡Pago simulado confirmado! Tu plan está activo.");
-  } else if (pago === "cancelado") {
-    toast("Pago cancelado.");
-  }
-  if (pago) history.replaceState(null, "", "/app.html");
+  if (txId) await confirmPayment(txId);
+  else if (pago === "cancelado") toast("Pago cancelado.");
+  if (txId || pago) history.replaceState(null, "", "/app.html");
 
   renderUser();
   resetChat();

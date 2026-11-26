@@ -19,8 +19,17 @@
     <p class="sub">El panel no muestra el contenido de las consultas: se almacena cifrado por usuario.</p>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Nombre</th><th>Institución</th><th>Correo</th><th>Rol</th><th>Plan</th><th>Vence</th><th>Asignar plan</th></tr></thead>
+        <thead><tr><th>Nombre</th><th>Institución</th><th>Correo</th><th>Rol</th><th>Plan</th><th>Vence</th><th>Asignar plan</th><th>Cuenta</th></tr></thead>
         <tbody id="users"></tbody>
+      </table>
+    </div>
+
+    <h2 class="section-title">Bitácora de seguridad</h2>
+    <p class="sub">Últimos 100 eventos: accesos, bloqueos, cambios de rol o plan y pagos.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Fecha</th><th>Evento</th><th>Usuario</th><th>Detalle</th><th>IP</th></tr></thead>
+        <tbody id="audit"></tbody>
       </table>
     </div>
   </main>

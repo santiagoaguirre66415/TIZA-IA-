@@ -23,24 +23,34 @@ Pruebas automáticas: `mvn test` (9 pruebas: cifrado, autenticación, roles, pla
 
 ### Variables de entorno
 
+Ver `.env.example`. En producción (`SPRING_PROFILES_ACTIVE=prod`) la app **no arranca** sin `TIZA_JWT_SECRET`
+y `TIZA_ENC_KEY`.
+
 | Variable | Uso |
 |---|---|
-| `GEMINI_API_KEY` | Clave de Google AI Studio (sin ella la IA responde 503) |
-| `GEMINI_MODEL` | Modelo, por defecto `gemini-2.5-flash` |
-| `TIZA_JWT_SECRET` | Secreto de firma JWT, ≥ 32 caracteres |
-| `TIZA_ENC_KEY` | Clave maestra de cifrado, Base64 de 32 bytes |
-| `STRIPE_SECRET_KEY` | `sk_test_...` para usar Stripe Checkout; vacío = pasarela **simulada** |
-| `TIZA_PUBLIC_URL` | URL pública (para los retornos de Stripe) |
-| `DB_URL`, `DB_USER`, `DB_PASSWORD` | Base de datos (por defecto H2 en `./data`) |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | Google AI Studio (sin clave la IA responde 503) |
+| `TIZA_JWT_SECRET` | Firma de JWT, >= 32 caracteres |
+| `TIZA_ENC_KEY` | Clave maestra de cifrado, Base64 de 32 bytes. **Respaldala**: sin ella no se pueden leer los datos |
+| `TIZA_WOMPI_PUBLIC_KEY`, `TIZA_WOMPI_INTEGRITY_SECRET`, `TIZA_WOMPI_EVENTS_SECRET` | Llaves de Wompi; vacias = pasarela **simulada** (solo localhost) |
+| `TIZA_WOMPI_API_URL` | `https://sandbox.wompi.co/v1` (pruebas) o `https://production.wompi.co/v1` |
+| `TIZA_PUBLIC_URL` | URL publica (redireccion de Wompi y cookie `Secure` si es https) |
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | Base de datos (por defecto H2 en `./data`; produccion: PostgreSQL) |
 | `PORT` | Puerto (Railway lo inyecta) |
 
-Si `TIZA_JWT_SECRET` / `TIZA_ENC_KEY` faltan, en desarrollo se generan una vez y se guardan en `./data`
-(ignorado por git). **En producción deben definirse y respaldarse**: sin la clave maestra los datos
-cifrados no se pueden leer.
+### Configurar Wompi
 
-Generar una clave de cifrado: `[Convert]::ToBase64String((1..32 | % { Get-Random -Max 256 }))` es suficiente
-para pruebas; para producción usa `openssl rand -base64 32`.
+1. En el panel de Wompi (Desarrolladores) copia la llave publica, el secreto de integridad y el secreto de eventos.
+2. Registra la URL de eventos: `https://TU-DOMINIO/api/pagos/wompi/webhook`.
+3. Prueba primero en sandbox con las tarjetas de prueba de Wompi y luego cambia a llaves y URL de produccion.
 
+El plan se activa solo cuando Wompi lo confirma (evento firmado o consulta directa a su API) y el monto y la moneda coinciden.
+
+## Despliegue y actualizaciones
+
+- `Dockerfile` multi-etapa (usuario sin privilegios, health check en `/actuator/health`). CI en `.github/workflows/ci.yml`.
+- El esquema de BD lo gobiernan **migraciones Flyway** (`src/main/resources/db/migration`). Para cambiar la base:
+  crea `V3__descripcion.sql`; nunca edites una migracion ya aplicada. Hibernate solo **valida** (`ddl-auto: validate`).
+- Una base creada por el prototipo anterior se adopta automaticamente como V1 y recibe V2.
 ## Hito inicial: validar la API de Gemini con Postman
 
 `POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`
@@ -59,7 +69,7 @@ static/ (HTML+CSS+JS)  ──fetch JSON──►  web/Controllers  ──►  se
                                               │                  │
                                          security/ (JWT)     ai/GeminiClient ──► Google AI Studio
                                                              security/CryptoService (AES-GCM)
-                                                             PagoService ──► Stripe Checkout
+                                                             PagoService ──► Wompi (checkout + webhook)
 ```
 
 ## Trazabilidad de requerimientos
@@ -72,28 +82,34 @@ static/ (HTML+CSS+JS)  ──fetch JSON──►  web/Controllers  ──►  se
 | RF-05 | `POST /api/documentos` (solo Plan Avanzado) con RAG por palabras clave sobre `KnowledgeEntry` |
 | RF-06, RF-07 | `POST /api/auth/register` y `/login` (nombre, institución, correo, contraseña) |
 | RF-08 | Roles `USER`/`ADMIN` + plan; `/api/admin/**` solo ADMIN; documentos solo Avanzado |
-| RF-09 | JWT HS256 en cabecera `Authorization: Bearer`, expira en 120 min, API sin estado |
-| RF-10, RF-11 | `css/tiza.css` (verde bosque, botones verdes con texto blanco, logo) conservando consulta central, envío e historial |
-| RF-12 | Plan Básico $20.000 y Avanzado $100.000 COP/mes (`Plan`) |
-| RF-13 | Stripe Checkout (`STRIPE_SECRET_KEY`); el pago se verifica consultando a Stripe (estado, moneda y monto) |
+| RF-09 | Access JWT HS256 de 15 min en memoria + refresh token rotativo en cookie HttpOnly/SameSite=Strict (14 dias, hash en BD, deteccion de reutilizacion) |
+| RF-10, RF-11 | `css/tiza.css` (verde bosque, botones verdes con texto blanco, logo) conservando consulta central, envio e historial |
+| RF-12 | Plan Basico $20.000 y Avanzado $100.000 COP/mes (`Plan`) |
+| RF-13 | Wompi: checkout con firma de integridad, webhook con checksum y consulta directa a la API (`WompiClient`, `PagoService`) |
 | RF-14, RF-15 | `CryptoService`: AES-256-GCM, clave derivada por usuario, IV aleatorio; se descifra solo para el dueño |
-| RNF-01 | BCrypt (costo 12); nunca texto plano |
-| RNF-02 | Nivel intermedio: JWT firmado |
-| RNF-03 | La app no recibe ni guarda datos de tarjeta: solo el id de sesión de la pasarela |
+| RNF-01 | BCrypt (costo 12) + politica de contraseñas (10+ caracteres, no comunes, limite de 72 bytes) |
+| RNF-02 | Nivel intermedio: JWT firmado, de vida corta, con revocacion (`tokenVersion`) |
+| RNF-03 | La app no recibe ni guarda datos de tarjeta: solo referencia e id de transaccion de Wompi |
 | RNF-04 | Toda consulta se filtra por propietario (`findByIdAndOwnerId`); probado en `ApiFlowTest` |
-| RNF-07 | Spring Boot, H2/PostgreSQL, Stripe en modo test: sin costo previo al despliegue |
+| RNF-07 | Spring Boot, H2/PostgreSQL, Wompi sandbox: sin costo previo al despliegue |
 | RNF-08 | JDK 21 + Spring Boot 3.5 + Maven, compatibles |
 
-## Seguridad: decisiones y límites conocidos
+## Seguridad implementada
 
-- **Pasarela simulada:** sin `STRIPE_SECRET_KEY` el pago se "aprueba" sin cobrar. Solo funciona si
-  `TIZA_PUBLIC_URL` es `localhost`; en cualquier otra URL se rechaza.
-- **Privacidad hacia el LLM:** correos y números largos se enmascaran antes de enviar el texto a Gemini. No
-  detecta nombres propios; la guía de uso pide describir los casos sin datos personales.
-- **Cifrado:** protege la información en reposo frente a quien lea la base de datos. El servidor tiene la
-  clave maestra, por lo que no es cifrado de extremo a extremo (el texto llega en claro al servidor para
-  poder enviarlo a la IA).
-- **Pendiente para producción:** limitar intentos de inicio de sesión, verificación de correo, recuperar
-  contraseña, webhook de Stripe (hoy se confirma al volver al sitio), rotación de claves y revisión de la
-  base de conocimiento por un abogado. El contenido semilla es orientativo.
-- Las respuestas de la IA son orientación general y no reemplazan a un abogado.
+- **Sesiones:** el access token vive solo en memoria del navegador; la sesion larga es una cookie HttpOnly que JavaScript no puede leer. Cambiar la contraseña, cambiar el rol o desactivar una cuenta invalida al instante todos sus tokens (el rol y el estado se leen de la BD en cada peticion).
+- **Fuerza bruta:** bloqueo de cuenta 15 min tras 5 fallos, limite de ritmo por IP en login/registro/refresh y por usuario en IA, documentos y pagos.
+- **CSRF:** la API autoriza con cabecera Bearer; las rutas con cookie (`refresh`, `logout`) exigen cabecera `X-Tiza-Client` y la cookie es `SameSite=Strict`.
+- **Cabeceras:** CSP estricta, HSTS, `X-Frame-Options: DENY`, Referrer-Policy y Permissions-Policy.
+- **Pagos:** webhook con checksum en tiempo constante, monto y moneda verificados, acreditacion idempotente con bloqueo de fila, solo el dueño puede confirmar su pago.
+- **Bitacora:** accesos, bloqueos, cambios de rol/plan/estado y pagos, visible solo para administradores.
+- **Privacidad:** consentimiento (Ley 1581) registrado al crear la cuenta; correos y numeros largos se enmascaran antes de enviarse a la IA.
+- **Cifrado:** protege la informacion en reposo frente a quien lea la base de datos. El servidor tiene la clave maestra, por lo que no es cifrado de extremo a extremo (el texto llega en claro al servidor para enviarlo a la IA).
+
+## Pendiente antes de salir al mercado
+
+1. **Verificacion de correo y recuperar contraseña** (requiere un proveedor de correo, p. ej. Resend o Brevo con plan gratuito).
+2. **Rotacion de la clave maestra** (hoy el texto cifrado no lleva version de clave).
+3. **Limitador compartido (Redis)** si se corre mas de una instancia; hoy cuenta por instancia.
+4. **Suscripcion recurrente**: hoy cada pago extiende 30 dias; el cobro automatico requiere tokenizar la fuente de pago en Wompi.
+5. Revision de la base de conocimiento, terminos de uso y politica de datos por un abogado.
+6. Las respuestas de la IA son orientacion general y no reemplazan a un abogado.

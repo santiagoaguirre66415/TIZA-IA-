@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.tizaia.model.AppUser;
 import com.tizaia.model.Payment;
 import com.tizaia.model.Plan;
+import com.tizaia.payment.WompiClient;
 import com.tizaia.repository.Repositories.PaymentRepository;
 import com.tizaia.repository.Repositories.UserRepository;
 import com.tizaia.service.Dto.*;
@@ -16,40 +17,34 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
 
 /**
- * Suscripciones (RF-12) y pasarela de pagos (RF-13).
- * Con STRIPE_SECRET_KEY usa Stripe Checkout (el usuario paga en la página de Stripe: la app nunca ve
- * datos de tarjeta, RNF-03). Sin clave usa una pasarela SIMULADA, permitida solo en localhost.
+ * Suscripciones (RF-12) y pagos con Wompi (RF-13). El usuario paga en el checkout de Wompi; el plan se
+ * activa solo cuando Wompi lo confirma (webhook firmado o consulta directa a su API), con monto y moneda
+ * verificados y de forma idempotente. Sin credenciales de Wompi hay una pasarela SIMULADA solo en localhost.
  */
 @Service
 public class PagoService {
 
     private static final Logger log = LoggerFactory.getLogger(PagoService.class);
     private static final Duration PLAN_DURATION = Duration.ofDays(30);
+    static final String SIM_PREFIX = "SIM-";
 
     private final UserRepository users;
     private final PaymentRepository payments;
-    private final RestClient stripe;
-    private final String stripeKey;
+    private final WompiClient wompi;
+    private final AuditService audit;
     private final String publicUrl;
 
-    public PagoService(UserRepository users, PaymentRepository payments,
-                       @Value("${tiza.stripe.secret-key:}") String stripeKey,
+    public PagoService(UserRepository users, PaymentRepository payments, WompiClient wompi, AuditService audit,
                        @Value("${tiza.public-url}") String publicUrl) {
         this.users = users;
         this.payments = payments;
-        this.stripeKey = stripeKey;
+        this.wompi = wompi;
+        this.audit = audit;
         this.publicUrl = publicUrl;
-        this.stripe = RestClient.builder().baseUrl("https://api.stripe.com").build();
-        if (stripeKey.isBlank()) log.warn("STRIPE_SECRET_KEY no definida: pasarela de pagos SIMULADA (solo desarrollo).");
     }
 
     public List<PlanView> plans() {
@@ -61,65 +56,92 @@ public class PagoService {
     public CheckoutResponse checkout(Long userId, Plan plan) {
         if (plan == Plan.NINGUNO) throw new ApiException(400, "Plan inválido");
         AppUser user = users.findById(userId).orElseThrow(() -> new ApiException(401, "Sesión inválida"));
+        String reference = "TIZA-" + UUID.randomUUID();
 
-        if (stripeKey.isBlank()) {
+        if (!wompi.configured()) {
             if (!simulatedAllowed()) throw new ApiException(503, "La pasarela de pagos no está configurada.");
-            String sessionId = "sim_" + UUID.randomUUID();
-            payments.save(new Payment(user, plan, plan.priceCop(), sessionId));
-            return new CheckoutResponse(publicUrl + "/pago-simulado.html?session=" + sessionId + "&plan=" + plan.name(), true);
+            payments.save(new Payment(user, plan, plan.priceCop(), reference));
+            return new CheckoutResponse(publicUrl + "/pago-simulado.html?id=" + SIM_PREFIX + reference + "&plan=" + plan.name(), true);
         }
+        payments.save(new Payment(user, plan, plan.priceCop(), reference));
+        audit.record(userId, "CHECKOUT_STARTED", reference + " " + plan, null);
+        return new CheckoutResponse(wompi.checkoutUrl(reference, plan.priceCop(), publicUrl + "/app.html", user.getEmail()), false);
+    }
 
-        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
-        form.add("mode", "payment");
-        form.add("success_url", publicUrl + "/app.html?pago=ok&session_id={CHECKOUT_SESSION_ID}");
-        form.add("cancel_url", publicUrl + "/app.html?pago=cancelado");
-        form.add("customer_email", user.getEmail());
-        form.add("line_items[0][quantity]", "1");
-        form.add("line_items[0][price_data][currency]", "cop");
-        // Stripe maneja COP con 2 decimales: se multiplica por 100.
-        form.add("line_items[0][price_data][unit_amount]", String.valueOf(plan.priceCop() * 100));
-        form.add("line_items[0][price_data][product_data][name]", "Tiza.ia – " + plan.label() + " (30 días)");
+    /** Retorno del navegador: se consulta a Wompi (o se simula en local) y se aplica el resultado. */
+    @Transactional
+    public ConfirmResponse confirm(Long userId, String transactionId) {
+        JsonNode tx;
+        if (transactionId.startsWith(SIM_PREFIX)) {
+            if (wompi.configured() || !simulatedAllowed()) throw new ApiException(400, "Pago simulado no permitido");
+            String reference = transactionId.substring(SIM_PREFIX.length());
+            Payment p = payments.findByReferenceAndUserId(reference, userId)
+                    .orElseThrow(() -> new ApiException(404, "Pago no encontrado"));
+            tx = new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode()
+                    .put("id", transactionId).put("status", "APPROVED").put("reference", reference)
+                    .put("currency", WompiClient.CURRENCY).put("amount_in_cents", p.getAmountCop() * 100);
+        } else {
+            tx = wompi.fetchTransaction(transactionId);
+            if (tx == null || tx.path("reference").asText("").isBlank()) {
+                throw new ApiException(502, "No se pudo verificar el pago. Intenta de nuevo en unos segundos.");
+            }
+            // Solo el dueño del pago puede confirmarlo desde el navegador.
+            payments.findByReferenceAndUserId(tx.path("reference").asText(), userId)
+                    .orElseThrow(() -> new ApiException(404, "Pago no encontrado"));
+        }
+        Payment.Status status = apply(tx);
+        AppUser user = users.findById(userId).orElseThrow();
+        return new ConfirmResponse(status.name(), AuthService.view(user));
+    }
+
+    /** Evento firmado de Wompi (transaction.updated). La firma ya fue verificada por el controlador. */
+    @Transactional
+    public void handleEvent(JsonNode event) {
+        if (!"transaction.updated".equals(event.path("event").asText())) return;
+        JsonNode tx = event.path("data").path("transaction");
+        if (tx.isMissingNode()) return;
         try {
-            JsonNode res = stripe.post().uri("/v1/checkout/sessions")
-                    .headers(h -> h.setBasicAuth(stripeKey, ""))
-                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                    .body(form).retrieve().body(JsonNode.class);
-            payments.save(new Payment(user, plan, plan.priceCop(), res.path("id").asText()));
-            return new CheckoutResponse(res.path("url").asText(), false);
-        } catch (RestClientException e) {
-            log.warn("Stripe no pudo crear la sesión de pago: {}", e.getClass().getSimpleName());
-            throw new ApiException(502, "No se pudo iniciar el pago. Intenta de nuevo.");
+            apply(tx);
+        } catch (ApiException e) {
+            log.warn("Evento de Wompi ignorado: {}", e.getMessage());
         }
     }
 
-    /** Confirma el pago consultando a la pasarela (nunca se confía en lo que diga el navegador). */
-    @Transactional
-    public UserView confirm(Long userId, String sessionId) {
-        Payment p = payments.findBySessionIdAndUserId(sessionId, userId)
-                .orElseThrow(() -> new ApiException(404, "Pago no encontrado"));
-        AppUser user = p.getUser();
-        if (p.getStatus() == Payment.Status.PAID) return AuthService.view(user);
+    /**
+     * Aplica el estado de una transacción a su pago. Idempotente: un pago ya acreditado no se acredita de nuevo,
+     * y el monto/moneda deben coincidir con lo que registramos al iniciar el checkout.
+     */
+    Payment.Status apply(JsonNode tx) {
+        String reference = tx.path("reference").asText("");
+        Payment p = payments.lockByReference(reference).orElseThrow(() -> new ApiException(404, "Pago no encontrado"));
+        if (p.getStatus() == Payment.Status.PAID) return Payment.Status.PAID;
 
-        if (sessionId.startsWith("sim_")) {
-            if (!stripeKey.isBlank() || !simulatedAllowed()) throw new ApiException(400, "Pago simulado no permitido");
-        } else {
-            try {
-                JsonNode s = stripe.get().uri("/v1/checkout/sessions/{id}", sessionId)
-                        .headers(h -> h.setBasicAuth(stripeKey, "")).retrieve().body(JsonNode.class);
-                boolean paid = "paid".equals(s.path("payment_status").asText())
-                        && "cop".equalsIgnoreCase(s.path("currency").asText())
-                        && s.path("amount_total").asLong() == p.getAmountCop() * 100;
-                if (!paid) throw new ApiException(402, "El pago aún no está confirmado.");
-            } catch (RestClientException e) {
-                throw new ApiException(502, "No se pudo verificar el pago. Intenta de nuevo.");
+        String wompiStatus = tx.path("status").asText("");
+        switch (wompiStatus) {
+            case "APPROVED" -> {
+                boolean valid = WompiClient.CURRENCY.equalsIgnoreCase(tx.path("currency").asText(WompiClient.CURRENCY))
+                        && tx.path("amount_in_cents").asLong(-1) == p.getAmountCop() * 100;
+                if (!valid) {
+                    audit.record(p.getUser().getId(), "PAYMENT_MISMATCH", p.getReference(), null);
+                    throw new ApiException(400, "El monto del pago no coincide");
+                }
+                AppUser user = p.getUser();
+                Instant base = user.planActive() && user.getPlan() == p.getPlan() ? user.getPlanExpiresAt() : Instant.now();
+                user.setPlan(p.getPlan());
+                user.setPlanExpiresAt(base.plus(PLAN_DURATION));
+                p.setStatus(Payment.Status.PAID);
+                p.setPaidAt(Instant.now());
+                p.setProviderTransactionId(tx.path("id").asText(null));
+                audit.record(user.getId(), "PAYMENT_APPROVED", p.getReference() + " " + p.getPlan(), null);
             }
+            case "DECLINED", "VOIDED", "ERROR" -> {
+                p.setStatus(Payment.Status.DECLINED);
+                p.setProviderTransactionId(tx.path("id").asText(null));
+                audit.record(p.getUser().getId(), "PAYMENT_" + wompiStatus, p.getReference(), null);
+            }
+            default -> { /* PENDING: se espera el siguiente evento */ }
         }
-
-        Instant base = user.planActive() && user.getPlan() == p.getPlan() ? user.getPlanExpiresAt() : Instant.now();
-        user.setPlan(p.getPlan());
-        user.setPlanExpiresAt(base.plus(PLAN_DURATION));
-        p.setStatus(Payment.Status.PAID);
-        return AuthService.view(user);
+        return p.getStatus();
     }
 
     private boolean simulatedAllowed() {

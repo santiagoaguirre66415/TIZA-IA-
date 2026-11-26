@@ -1,21 +1,12 @@
-import { api, session } from "/js/api.js";
+import { restoreSession } from "/js/api.js";
 
 const params = new URLSearchParams(location.search);
-const sessionId = params.get("session");
+const id = params.get("id");
 const msg = document.getElementById("msg");
 
-if (!session.get() || !sessionId) location.href = "/index.html";
 document.getElementById("detalle").textContent = "Plan: " + (params.get("plan") || "—");
 
-document.getElementById("pagar").addEventListener("click", async (e) => {
-  e.target.disabled = true;
-  try {
-    await api("/api/pagos/confirmar", { method: "POST", body: { sessionId } });
-    location.href = "/app.html?pago=simulado-ok";
-  } catch (err) {
-    msg.className = "msg error";
-    msg.textContent = err.message;
-    e.target.disabled = false;
-  }
-});
-document.getElementById("cancelar").addEventListener("click", () => (location.href = "/app.html?pago=cancelado"));
+// Imita el retorno de Wompi: vuelve a la app con ?id=<transacción>; la app la verifica en el servidor.
+restoreSession().then((u) => { if (!u || !id) location.href = "/index.html"; });
+document.getElementById("pagar").addEventListener("click", () => { location.href = "/app.html?id=" + encodeURIComponent(id); });
+document.getElementById("cancelar").addEventListener("click", () => { msg.textContent = ""; location.href = "/app.html?pago=cancelado"; });

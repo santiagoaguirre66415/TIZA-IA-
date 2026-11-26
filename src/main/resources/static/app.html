@@ -18,6 +18,7 @@
     <button id="btn-plans" class="btn small" type="button">Planes</button>
     <button id="btn-doc" class="btn small outline" type="button">Generar documento</button>
     <a id="link-admin" class="btn small outline" href="/admin.html" hidden>Administración</a>
+    <button id="btn-account" class="btn small outline" type="button">Contraseña</button>
     <button id="btn-logout" class="btn small outline" type="button">Salir</button>
   </header>
 
@@ -76,6 +77,23 @@
       <div class="dialog-actions">
         <button class="btn outline" type="button" data-close>Cancelar</button>
         <button id="doc-submit" class="btn" type="submit">Generar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="pwd-dialog" aria-labelledby="pwd-title">
+    <h2 id="pwd-title">Cambiar contraseña</h2>
+    <p class="sub">Al cambiarla se cierran tus sesiones en otros dispositivos.</p>
+    <form id="pwd-form">
+      <label for="pwd-current">Contraseña actual</label>
+      <input id="pwd-current" type="password" autocomplete="current-password" required>
+      <label for="pwd-new">Contraseña nueva</label>
+      <input id="pwd-new" type="password" autocomplete="new-password" minlength="10" maxlength="72" aria-describedby="pwd-new-help" required>
+      <p id="pwd-new-help" class="hint">Mínimo 10 caracteres, con letras y números o símbolos.</p>
+      <p id="pwd-msg" class="msg" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="btn outline" type="button" data-close>Cancelar</button>
+        <button class="btn" type="submit">Guardar contraseña</button>
       </div>
     </form>
   </dialog>

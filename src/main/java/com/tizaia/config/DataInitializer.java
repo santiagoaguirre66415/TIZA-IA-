@@ -26,10 +26,13 @@ public class DataInitializer implements CommandLineRunner {
     private final PasswordEncoder encoder;
     private final String adminEmail;
     private final String adminPassword;
+    private final boolean prod;
 
     public DataInitializer(UserRepository users, KnowledgeRepository knowledge, PasswordEncoder encoder,
                            @Value("${tiza.admin.email}") String adminEmail,
-                           @Value("${tiza.admin.password:}") String adminPassword) {
+                           @Value("${tiza.admin.password:}") String adminPassword,
+                           org.springframework.core.env.Environment env) {
+        this.prod = env.acceptsProfiles(org.springframework.core.env.Profiles.of("prod"));
         this.users = users;
         this.knowledge = knowledge;
         this.encoder = encoder;
@@ -42,6 +45,9 @@ public class DataInitializer implements CommandLineRunner {
         if (!users.existsByRole(Role.ADMIN)) {
             String pwd = adminPassword;
             boolean generated = pwd.isBlank();
+            if (generated && prod) {
+                throw new IllegalStateException("En producción define TIZA_ADMIN_PASSWORD (no se genera ni se imprime en el log)");
+            }
             if (generated) {
                 byte[] b = new byte[12];
                 new SecureRandom().nextBytes(b);

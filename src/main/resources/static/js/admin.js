@@ -1,6 +1,7 @@
-import { api, session, toast, fmtDate } from "/js/api.js";
+import { api, restoreSession, toast, fmtDate, fmtDateTime } from "/js/api.js";
 
 const tbody = document.getElementById("users");
+const auditBody = document.getElementById("audit");
 
 function cell(content) {
   const td = document.createElement("td");
@@ -11,6 +12,7 @@ function cell(content) {
 
 function row(u, myId) {
   const tr = document.createElement("tr");
+  if (!u.enabled) tr.className = "off";
 
   const roleSel = document.createElement("select");
   roleSel.setAttribute("aria-label", "Rol de " + u.name);
@@ -40,17 +42,38 @@ function row(u, myId) {
   assign.style.cssText = "display:flex;gap:.3rem;align-items:center";
   assign.append(planSel, days, apply);
 
+  const toggle = document.createElement("button");
+  toggle.className = "btn small outline"; toggle.type = "button";
+  toggle.textContent = u.enabled ? "Desactivar" : "Activar";
+  toggle.disabled = u.id === myId;
+  toggle.addEventListener("click", async () => {
+    if (u.enabled && !confirm(`¿Desactivar la cuenta de ${u.name}? Perderá el acceso de inmediato.`)) return;
+    try {
+      await api(`/api/admin/usuarios/${u.id}/estado`, { method: "PUT", body: { enabled: !u.enabled } });
+      toast(u.enabled ? "Cuenta desactivada" : "Cuenta activada");
+      load();
+    } catch (e) { toast(e.message); }
+  });
+
   tr.append(cell(u.name), cell(u.institution), cell(u.email), cell(roleSel),
-    cell(u.planActive ? u.plan : "—"), cell(fmtDate(u.planExpiresAt)), cell(assign));
+    cell(u.planActive ? u.plan : "—"), cell(fmtDate(u.planExpiresAt)), cell(assign), cell(toggle));
   return tr;
 }
 
 async function load() {
   const me = await api("/api/me");
-  const users = await api("/api/admin/usuarios");
+  const [users, events] = await Promise.all([api("/api/admin/usuarios"), api("/api/admin/auditoria")]);
   tbody.innerHTML = "";
   users.forEach((u) => tbody.append(row(u, me.id)));
+  auditBody.innerHTML = "";
+  for (const e of events) {
+    const tr = document.createElement("tr");
+    tr.append(cell(fmtDateTime(e.createdAt)), cell(e.action), cell(e.actorId ?? "—"), cell(e.detail ?? ""), cell(e.ip ?? ""));
+    auditBody.append(tr);
+  }
 }
 
-if (!session.get()) location.href = "/index.html";
-else load().catch((e) => { toast(e.message); setTimeout(() => (location.href = "/app.html"), 1500); });
+restoreSession().then((u) => {
+  if (!u) { location.href = "/index.html"; return; }
+  return load();
+}).catch((e) => { toast(e.message); setTimeout(() => (location.href = "/app.html"), 1500); });

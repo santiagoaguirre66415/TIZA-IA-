@@ -13,6 +13,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
 @Configuration
 public class SecurityConfig {
@@ -20,17 +21,27 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain chain(HttpSecurity http, JwtAuthFilter jwtFilter) throws Exception {
         http
-            // API sin estado y con token en cabecera: no hay cookies de sesión, por eso CSRF no aplica.
+            // La API usa un Bearer token en cabecera (no cookie) para autorizar, por eso CSRF no aplica.
+            // Las dos rutas que sí usan la cookie de refresh (/auth/refresh y /auth/logout) están protegidas con
+            // SameSite=Strict + una cabecera personalizada obligatoria (ver AuthController).
             .csrf(AbstractHttpConfigurer::disable)
+            .cors(AbstractHttpConfigurer::disable)
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .headers(h -> h
                 .contentSecurityPolicy(csp -> csp.policyDirectives(
                     "default-src 'self'; style-src 'self' https://fonts.googleapis.com; "
-                    + "font-src https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'"))
-                .frameOptions(f -> f.deny()))
+                    + "font-src https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; "
+                    + "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"))
+                .frameOptions(f -> f.deny())
+                .httpStrictTransportSecurity(s -> s.includeSubDomains(true).maxAgeInSeconds(31_536_000))
+                .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+                .permissionsPolicyHeader(p -> p.policy("camera=(), microphone=(), geolocation=(), payment=()")))
             .authorizeHttpRequests(a -> a
-                .requestMatchers("/api/auth/**").permitAll()
+                .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/planes").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/pagos/wompi/webhook").permitAll() // firma verificada en el controlador
+                .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                .requestMatchers("/actuator/**").denyAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll())

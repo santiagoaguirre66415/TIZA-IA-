@@ -1,23 +1,17 @@
 package com.tizaia;
 
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tizaia.ai.GeminiClient;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:tiza-test;DB_CLOSE_DELAY=-1",
@@ -26,22 +20,9 @@ import org.springframework.test.web.servlet.MockMvc;
         "tiza.admin.password=Admin-de-prueba-123"
 })
 @AutoConfigureMockMvc
-class ApiFlowTest {
+class ApiFlowTest extends ApiTestBase {
 
-    @Autowired MockMvc mvc;
-    @Autowired ObjectMapper json;
     @MockitoBean GeminiClient gemini;
-
-    private String register(String email) throws Exception {
-        String body = """
-                {"name":"Rector Prueba","institution":"IE Demo","email":"%s","password":"clave-segura-1"}
-                """.formatted(email);
-        String res = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        return json.readTree(res).get("token").asText();
-    }
-
-    private String uniqueEmail() { return "u" + UUID.randomUUID() + "@demo.co"; }
 
     @Test
     void sinTokenDevuelve401() throws Exception {
@@ -52,49 +33,66 @@ class ApiFlowTest {
     void registroYLoginDevuelvenToken() throws Exception {
         String email = uniqueEmail();
         register(email);
-        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"" + email + "\",\"password\":\"clave-segura-1\"}"))
+        mvc.perform(from(post("/api/auth/login"), newIp()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.token").isNotEmpty());
-        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(from(post("/api/auth/login"), newIp()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"" + email + "\",\"password\":\"mala\"}"))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     void usuarioNormalNoAccedeAlPanelAdmin() throws Exception {
-        String token = register(uniqueEmail());
+        String token = registerToken(uniqueEmail());
         mvc.perform(get("/api/admin/usuarios").header("Authorization", "Bearer " + token))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void consultaSinPlanDevuelve402() throws Exception {
-        String token = register(uniqueEmail());
+        String token = registerToken(uniqueEmail());
         mvc.perform(post("/api/consultas").header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"prompt\":\"hola\"}"))
                 .andExpect(status().isPaymentRequired());
     }
 
     @Test
+    void rutaInexistenteDevuelve404NoUn500() throws Exception {
+        String token = registerToken(uniqueEmail());
+        mvc.perform(get("/api/no-existe").header("Authorization", "Bearer " + token))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void cabecerasDeSeguridadPresentes() throws Exception {
+        mvc.perform(get("/api/planes"))
+                .andExpect(header().exists("Content-Security-Policy"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().exists("Permissions-Policy"));
+    }
+
+    @Test
     void flujoCompletoPagoSimuladoConsultaEHistorialAislado() throws Exception {
         when(gemini.generate(anyString(), anyList())).thenReturn("Respuesta de prueba");
 
-        String tokenA = register(uniqueEmail());
-        String tokenB = register(uniqueEmail());
+        String tokenA = registerToken(uniqueEmail());
+        String tokenB = registerToken(uniqueEmail());
 
         // Compra del plan básico (pasarela simulada) y confirmación
         String co = mvc.perform(post("/api/pagos/checkout").header("Authorization", "Bearer " + tokenA)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"plan\":\"BASICO\"}"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         String url = json.readTree(co).get("checkoutUrl").asText();
-        String session = url.substring(url.indexOf("session=") + 8, url.indexOf("&plan"));
+        String txId = url.substring(url.indexOf("id=") + 3, url.indexOf("&plan"));
         mvc.perform(post("/api/pagos/confirmar").header("Authorization", "Bearer " + tokenA)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"sessionId\":\"" + session + "\"}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.planActive").value(true));
+                .contentType(MediaType.APPLICATION_JSON).content("{\"transactionId\":\"" + txId + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PAID"))
+                .andExpect(jsonPath("$.user.planActive").value(true));
 
         // El usuario B no puede confirmar el pago de A
         mvc.perform(post("/api/pagos/confirmar").header("Authorization", "Bearer " + tokenB)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"sessionId\":\"" + session + "\"}"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"transactionId\":\"" + txId + "\"}"))
                 .andExpect(status().isNotFound());
 
         // Consulta del usuario A
@@ -111,6 +109,8 @@ class ApiFlowTest {
         mvc.perform(get("/api/conversaciones").header("Authorization", "Bearer " + tokenB))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/api/conversaciones/" + convId).header("Authorization", "Bearer " + tokenB))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/conversaciones/" + convId).header("Authorization", "Bearer " + tokenB))
                 .andExpect(status().isNotFound());
 
         // Plan básico no puede generar documentos (RAG)

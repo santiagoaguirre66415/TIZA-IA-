@@ -1,5 +1,6 @@
 package com.tizaia.security;
 
+import com.tizaia.repository.Repositories.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,9 +17,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwt;
+    private final UserRepository users;
 
-    public JwtAuthFilter(JwtService jwt) {
+    public JwtAuthFilter(JwtService jwt, UserRepository users) {
         this.jwt = jwt;
+        this.users = users;
     }
 
     @Override
@@ -26,10 +29,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String header = req.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
-            jwt.parse(header.substring(7)).ifPresent(u -> {
-                var auth = new UsernamePasswordAuthenticationToken(u, null,
-                        List.of(new SimpleGrantedAuthority("ROLE_" + u.role().name())));
-                SecurityContextHolder.getContext().setAuthentication(auth);
+            jwt.parse(header.substring(7)).flatMap(p -> users.findById(p.userId())
+                    .filter(u -> u.isEnabled() && u.getTokenVersion() == p.tokenVersion())).ifPresent(u -> {
+                var principal = new AuthUser(u.getId(), u.getEmail(), u.getRole());
+                SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                        principal, null, List.of(new SimpleGrantedAuthority("ROLE_" + u.getRole().name()))));
             });
         }
         chain.doFilter(req, res);

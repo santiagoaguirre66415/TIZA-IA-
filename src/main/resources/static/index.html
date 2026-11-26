@@ -62,8 +62,13 @@
           <input id="reg-institution" type="text" maxlength="160" required>
           <label for="reg-email">Correo</label>
           <input id="reg-email" type="email" autocomplete="email" required>
-          <label for="reg-password">Contraseña (mínimo 8 caracteres)</label>
-          <input id="reg-password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+          <label for="reg-password">Contraseña</label>
+          <input id="reg-password" type="password" autocomplete="new-password" minlength="10" maxlength="72" aria-describedby="pwd-help" required>
+          <p id="pwd-help" class="hint">Mínimo 10 caracteres, con letras y números o símbolos.</p>
+          <label class="check" for="reg-terms">
+            <input id="reg-terms" type="checkbox" required>
+            <span>Acepto los términos de uso y autorizo el tratamiento de mis datos personales conforme a la Ley 1581 de 2012.</span>
+          </label>
           <button class="btn" type="submit">Crear cuenta</button>
         </form>
 

@@ -54,6 +54,12 @@ input, select, textarea {
 }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--verde); box-shadow: 0 0 0 3px rgba(17, 122, 94, .22); }
 textarea { resize: vertical; min-height: 4.5rem; }
+.section-title { font-size: 1.35rem; margin: 2.5rem 0 0; }
+tr.off td { color: var(--carbon-suave); text-decoration: line-through; }
+tr.off td:last-child { text-decoration: none; }
+.hint { margin: .3rem 0 0; font-size: .85rem; color: var(--carbon-suave); }
+label.check { display: flex; gap: .6rem; align-items: flex-start; font-weight: 400; font-size: .88rem; color: var(--carbon-suave); margin: 1rem 0 .2rem; cursor: pointer; }
+label.check input { width: 1.15rem; height: 1.15rem; margin: .15rem 0 0; flex: none; accent-color: var(--verde); }
 .msg { min-height: 1.4rem; margin: .9rem 0 0; font-weight: 500; font-size: .92rem; }
 .msg.error { color: var(--error); }
 .msg.ok { color: var(--verde-700); }

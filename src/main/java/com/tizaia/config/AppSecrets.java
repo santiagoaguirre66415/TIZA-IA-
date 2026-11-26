@@ -28,7 +28,12 @@ public class AppSecrets {
     private final byte[] masterKey;
 
     public AppSecrets(@Value("${tiza.jwt.secret:}") String jwt,
-                      @Value("${tiza.crypto.master-key:}") String master) {
+                      @Value("${tiza.crypto.master-key:}") String master,
+                      org.springframework.core.env.Environment env) {
+        boolean prod = env.acceptsProfiles(org.springframework.core.env.Profiles.of("prod"));
+        if (prod && (jwt.isBlank() || master.isBlank())) {
+            throw new IllegalStateException("En producción son obligatorias TIZA_JWT_SECRET y TIZA_ENC_KEY");
+        }
         if (jwt.isBlank() || master.isBlank()) {
             Properties dev = loadOrCreateDevSecrets();
             if (jwt.isBlank()) jwt = dev.getProperty("jwt");

@@ -1,4 +1,4 @@
-import { api, session } from "/js/api.js";
+import { api, session, restoreSession } from "/js/api.js";
 
 const $ = (id) => document.getElementById(id);
 const msg = $("msg");
@@ -37,15 +37,19 @@ $("login-form").addEventListener("submit", (e) => {
 
 $("register-form").addEventListener("submit", (e) => {
   e.preventDefault();
+  if (!$("reg-terms").checked) {
+    msg.className = "msg error";
+    msg.textContent = "Acepta los términos y el tratamiento de datos para crear tu cuenta.";
+    return;
+  }
   submit(e.target, "/api/auth/register", {
     name: $("reg-name").value,
     institution: $("reg-institution").value,
     email: $("reg-email").value,
     password: $("reg-password").value,
+    acceptTerms: true,
   });
 });
 
-// Si ya hay una sesión válida, entrar directamente.
-if (session.get()) {
-  api("/api/me").then(() => (location.href = "/app.html")).catch(() => session.clear());
-}
+// Si queda una sesión válida (cookie de refresh), entrar directamente.
+if (session.hasHint()) restoreSession().then((u) => { if (u) location.href = "/app.html"; });

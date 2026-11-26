@@ -1,9 +1,12 @@
 package com.tizaia.repository;
 
 import com.tizaia.model.*;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 
 /** Interfaces de acceso a datos (Spring Data JPA). Se agrupan en un archivo por brevedad. */
 public final class Repositories {
@@ -27,8 +30,34 @@ public final class Repositories {
     }
 
     public interface PaymentRepository extends JpaRepository<Payment, Long> {
-        Optional<Payment> findBySessionIdAndUserId(String sessionId, Long userId);
+        Optional<Payment> findByReference(String reference);
+
+        /** Bloqueo de fila: webhook y retorno del navegador pueden llegar a la vez y no deben acreditar dos veces. */
+        @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+        @Query("select p from Payment p where p.reference = :reference")
+        Optional<Payment> lockByReference(String reference);
+        Optional<Payment> findByReferenceAndUserId(String reference, Long userId);
     }
 
     public interface KnowledgeRepository extends JpaRepository<KnowledgeEntry, Long> {}
+
+    public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
+        Optional<RefreshToken> findByTokenHash(String tokenHash);
+
+        @Modifying
+        @Query("update RefreshToken t set t.revoked = true where t.familyId = :family")
+        int revokeFamily(String family);
+
+        @Modifying
+        @Query("update RefreshToken t set t.revoked = true where t.userId = :userId")
+        int revokeAllForUser(Long userId);
+
+        @Modifying
+        @Query("delete from RefreshToken t where t.expiresAt < :now")
+        int deleteExpired(Instant now);
+    }
+
+    public interface AuditRepository extends JpaRepository<AuditEvent, Long> {
+        List<AuditEvent> findTop100ByOrderByIdDesc();
+    }
 }

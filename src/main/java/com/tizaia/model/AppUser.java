@@ -37,6 +37,32 @@ public class AppUser {
     @Column(nullable = false)
     private Instant createdAt = Instant.now();
 
+    /** Se incrementa al cambiar contraseña, rol o al deshabilitar: invalida todos los tokens ya emitidos. */
+    @Column(nullable = false)
+    private int tokenVersion = 0;
+
+    @Column(nullable = false)
+    private boolean enabled = true;
+
+    @Column(nullable = false)
+    private int failedLogins = 0;
+
+    private Instant lockedUntil;
+
+    private Instant termsAcceptedAt;
+
+    public boolean isLocked() { return lockedUntil != null && lockedUntil.isAfter(Instant.now()); }
+    public int getTokenVersion() { return tokenVersion; }
+    public void bumpTokenVersion() { this.tokenVersion++; }
+    public boolean isEnabled() { return enabled; }
+    public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public int getFailedLogins() { return failedLogins; }
+    public void setFailedLogins(int failedLogins) { this.failedLogins = failedLogins; }
+    public Instant getLockedUntil() { return lockedUntil; }
+    public void setLockedUntil(Instant lockedUntil) { this.lockedUntil = lockedUntil; }
+    public Instant getTermsAcceptedAt() { return termsAcceptedAt; }
+    public void setTermsAcceptedAt(Instant termsAcceptedAt) { this.termsAcceptedAt = termsAcceptedAt; }
+
     public boolean planActive() {
         return plan != Plan.NINGUNO && planExpiresAt != null && planExpiresAt.isAfter(Instant.now());
     }

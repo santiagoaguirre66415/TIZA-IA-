@@ -12,7 +12,7 @@ class CryptoServiceTest {
 
     private final CryptoService crypto = new CryptoService(new AppSecrets(
             "una-clave-jwt-de-prueba-de-al-menos-32-caracteres",
-            Base64.getEncoder().encodeToString(new byte[32])));
+            Base64.getEncoder().encodeToString(new byte[32]), new org.springframework.mock.env.MockEnvironment()));
 
     @Test
     void cifraYDescifraIdaYVuelta() {
