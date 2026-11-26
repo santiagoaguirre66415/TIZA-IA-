@@ -2,7 +2,7 @@ package com.tizaia.security;
 
 import com.tizaia.model.EmailToken;
 import com.tizaia.model.EmailToken.Purpose;
-import com.tizaia.repository.Repositories.EmailTokenRepository;
+import com.tizaia.repository.EmailTokenRepository;
 import com.tizaia.web.ApiException;
 import java.security.SecureRandom;
 import java.time.Duration;

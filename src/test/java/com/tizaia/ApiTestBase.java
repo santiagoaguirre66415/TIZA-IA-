@@ -22,7 +22,7 @@ abstract class ApiTestBase {
 
     @Autowired protected MockMvc mvc;
     @Autowired protected ObjectMapper json;
-    @Autowired protected com.tizaia.repository.Repositories.UserRepository users;
+    @Autowired protected com.tizaia.repository.UserRepository users;
     /** El correo real nunca sale en las pruebas: se captura lo que se enviaría. */
     @org.springframework.test.context.bean.override.mockito.MockitoBean protected com.tizaia.mail.MailService mail;
 

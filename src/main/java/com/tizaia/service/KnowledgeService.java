@@ -1,7 +1,7 @@
 package com.tizaia.service;
 
 import com.tizaia.model.KnowledgeEntry;
-import com.tizaia.repository.Repositories.KnowledgeRepository;
+import com.tizaia.repository.KnowledgeRepository;
 import com.tizaia.service.Dto.*;
 import com.tizaia.web.ApiException;
 import java.nio.charset.CharacterCodingException;

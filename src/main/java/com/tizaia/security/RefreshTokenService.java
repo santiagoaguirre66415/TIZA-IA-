@@ -1,7 +1,7 @@
 package com.tizaia.security;
 
 import com.tizaia.model.RefreshToken;
-import com.tizaia.repository.Repositories.RefreshTokenRepository;
+import com.tizaia.repository.RefreshTokenRepository;
 import com.tizaia.web.ApiException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

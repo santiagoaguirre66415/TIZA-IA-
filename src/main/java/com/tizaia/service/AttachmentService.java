@@ -2,8 +2,8 @@ package com.tizaia.service;
 
 import com.tizaia.model.AppUser;
 import com.tizaia.model.Attachment;
-import com.tizaia.repository.Repositories.AttachmentRepository;
-import com.tizaia.repository.Repositories.UserRepository;
+import com.tizaia.repository.AttachmentRepository;
+import com.tizaia.repository.UserRepository;
 import com.tizaia.security.CryptoService;
 import com.tizaia.service.Dto.AttachmentView;
 import com.tizaia.web.ApiException;

@@ -1,6 +1,6 @@
 package com.tizaia.security;
 
-import com.tizaia.repository.Repositories.UserRepository;
+import com.tizaia.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

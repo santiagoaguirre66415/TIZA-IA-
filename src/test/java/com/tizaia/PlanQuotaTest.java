@@ -94,6 +94,37 @@ class PlanQuotaTest extends ApiTestBase {
         }
     }
 
+    /** RF-03: cada conversación conserva su contexto; una conversación distinta empieza limpia. */
+    @Test
+    void laConversacionReenviaElContextoDelCasoYOtraConversacionNo() throws Exception {
+        String token = registerToken(uniqueEmail());
+        assignPlan(userId(token), "BASICO");
+        when(gemini.generate(anyString(), anyList())).thenReturn("Primera respuesta", "Segunda respuesta", "Tercera respuesta");
+
+        String first = mvc.perform(post("/api/consultas").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"prompt\":\"Caso A: pregunta uno\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        long conv = json.readTree(first).get("conversationId").asLong();
+        mvc.perform(post("/api/consultas").header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"conversationId\":" + conv + ",\"prompt\":\"Caso A: pregunta dos\"}")).andExpect(status().isOk());
+        mvc.perform(post("/api/consultas").header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"prompt\":\"Caso B: otra cosa\"}")).andExpect(status().isOk());
+
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<List<GeminiClient.Turn>> turns = org.mockito.ArgumentCaptor.forClass(List.class);
+        org.mockito.Mockito.verify(gemini, org.mockito.Mockito.times(3)).generate(anyString(), turns.capture());
+        List<List<GeminiClient.Turn>> calls = turns.getAllValues().stream().map(List::copyOf).toList();
+
+        assertThat(calls.get(0)).hasSize(1);
+        // Segunda pregunta del caso A: llevan la pregunta uno, la primera respuesta y la pregunta dos
+        assertThat(calls.get(1)).extracting(GeminiClient.Turn::role).containsExactly("user", "model", "user");
+        assertThat(calls.get(1).get(0).text()).contains("pregunta uno");
+        assertThat(calls.get(1).get(1).text()).isEqualTo("Primera respuesta");
+        // El caso B es otra conversación: no arrastra nada del caso A
+        assertThat(calls.get(2)).hasSize(1);
+        assertThat(calls.get(2).get(0).text()).doesNotContain("Caso A");
+    }
+
     @Test
     void siLaIaFallaNoSeDescuentaDelCupo() throws Exception {
         String token = registerToken(uniqueEmail());

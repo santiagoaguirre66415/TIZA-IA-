@@ -2,10 +2,10 @@ package com.tizaia.service;
 
 import com.tizaia.model.AppUser;
 import com.tizaia.model.EmailToken;
-import com.tizaia.repository.Repositories.PlanRepository;
+import com.tizaia.repository.PlanRepository;
 import com.tizaia.security.AccountTokenService;
 import org.springframework.transaction.annotation.Transactional;
-import com.tizaia.repository.Repositories.UserRepository;
+import com.tizaia.repository.UserRepository;
 import com.tizaia.security.JwtService;
 import com.tizaia.security.PasswordPolicy;
 import com.tizaia.security.RefreshTokenService;

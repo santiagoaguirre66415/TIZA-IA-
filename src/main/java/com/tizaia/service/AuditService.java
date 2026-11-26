@@ -1,7 +1,7 @@
 package com.tizaia.service;
 
 import com.tizaia.model.AuditEvent;
-import com.tizaia.repository.Repositories.AuditRepository;
+import com.tizaia.repository.AuditRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;

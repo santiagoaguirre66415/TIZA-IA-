@@ -3,8 +3,8 @@ package com.tizaia.config;
 import com.tizaia.model.AppUser;
 import com.tizaia.model.KnowledgeEntry;
 import com.tizaia.model.Role;
-import com.tizaia.repository.Repositories.KnowledgeRepository;
-import com.tizaia.repository.Repositories.UserRepository;
+import com.tizaia.repository.KnowledgeRepository;
+import com.tizaia.repository.UserRepository;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.List;
@@ -28,9 +28,9 @@ public class DataInitializer implements CommandLineRunner {
     private final String adminPassword;
     private final boolean prod;
 
-    private final com.tizaia.repository.Repositories.PlanRepository plans;
+    private final com.tizaia.repository.PlanRepository plans;
 
-    public DataInitializer(com.tizaia.repository.Repositories.PlanRepository plans,
+    public DataInitializer(com.tizaia.repository.PlanRepository plans,
                            UserRepository users, KnowledgeRepository knowledge, PasswordEncoder encoder,
                            @Value("${tiza.admin.email}") String adminEmail,
                            @Value("${tiza.admin.password:}") String adminPassword,

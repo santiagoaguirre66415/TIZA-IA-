@@ -67,17 +67,36 @@ con cabecera `x-goog-api-key: <tu clave>` y cuerpo:
 
 La respuesta está en `candidates[0].content.parts[0].text`. Esa misma llamada la hace `GeminiClient`.
 
+**Colección lista para importar:** `docs/postman/Tiza-IA.postman_collection.json` (+ entorno `Tiza-IA.local.postman_environment.json`).
+La carpeta 0 es este hito (POST directo a Google, con aserciones); las demás recorren toda la API de Tiza IA y guardan el
+token y los ids entre peticiones. Define `gemini_api_key` en el entorno.
+
 ## Arquitectura (MVC por capas, RNF-05/06)
 
 ```
-static/ (HTML+CSS+JS)  ──fetch JSON──►  web/Controllers  ──►  service/*  ──►  repository/*  ──►  BD
+static/ (HTML+CSS+JS)  ──fetch JSON──►  web/*Controller  ──►  service/*  ──►  repository/*  ──►  BD
                                               │                  │
                                          security/ (JWT)     ai/GeminiClient ──► Google AI Studio
                                                              security/CryptoService (AES-GCM)
                                                              PagoService ──► Wompi (checkout + webhook)
 ```
 
+Un archivo por responsabilidad: `web/` tiene un controlador por área (`AuthController`, `ConsultaController`,
+`AdjuntoController`, `PagoController`, `AdminController`, `ConocimientoController`) y `repository/` una interfaz por entidad.
+
+## Documentación
+
+| Documento | Contenido |
+|---|---|
+| `docs/TRAZABILIDAD.md` | Matriz requisito por requisito (RF/RNF) con implementación, evidencia y estado |
+| `docs/postman/` | Colección y entorno de Postman (hito inicial y recorrido de toda la API) |
+| `docs/WOMPI.md` | Probar Wompi en sandbox y registrar el webhook |
+| `docs/DESPLIEGUE.md` | Despliegue en Railway: variables, correo, base de datos, copias de seguridad |
+| `DESIGN.md` | Sistema de diseño (colores, tipografía, componentes) |
+
 ## Trazabilidad de requerimientos
+
+Resumen; el detalle con pruebas y estado de cada requisito está en `docs/TRAZABILIDAD.md`.
 
 | Req. | Implementación |
 |---|---|
