@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 170 170" role="img" aria-label="Tiza IA">
+  <rect width="170" height="170" rx="38" fill="#117a5e"/>
+  <path d="M40 120 Q62 107 96 101" fill="none" stroke="#9ccdbd" stroke-width="7" stroke-linecap="round"/>
+  <g transform="rotate(35 108 84)">
+    <rect x="94" y="62" width="28" height="46" rx="5" fill="#f2f7f4"/>
+    <rect x="94" y="62" width="28" height="13" rx="4" fill="#cfe7dd"/>
+  </g>
+  <path d="M124 35 Q124 46 135 46 Q124 46 124 57 Q124 46 113 46 Q124 46 124 35 Z" fill="#f2a93b"/>
+  <path d="M100 39 Q100 45 106 45 Q100 45 100 51 Q100 45 94 45 Q100 45 100 39 Z" fill="#f2a93b"/>
+</svg>

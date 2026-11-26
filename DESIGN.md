@@ -23,7 +23,8 @@ Fuentes de la marca: lámina conceptual de Tiza.ia (paleta y tipografías) y log
 | `--error` / `--error-bg` | `#b3261e` / `#fdecea` | Errores |
 
 ## Tipografía
-- Títulos: **Poppins** 600 / 700. Cuerpo: **DM Sans** 400 / 500 / 700 (las de la lámina de marca).
+- Títulos: **Poppins** 600 / 700. Cuerpo: **DM Sans** 400 / 500 / 700 (las de la lámina de marca). Se sirven desde `/fonts`
+  (subconjunto latino, licencia SIL OFL; DM Sans es una fuente variable): ningún dominio externo y la CSP lo exige (`font-src 'self'`).
 - Escala: 12 · 14 · 16 · 18 · 22 · 32 · 44 px. Cuerpo 16 px; texto de respuestas 17 px / 1.7; líneas ≤ 70 caracteres.
 
 ## Espacio, forma y profundidad
@@ -36,8 +37,10 @@ Fuentes de la marca: lámina conceptual de Tiza.ia (paleta y tipografías) y log
 - **Estructura informativa:** temas como lista con su norma al lado (no tarjetas idénticas); "Cómo funciona" lleva
   números porque sí es una secuencia; privacidad en banda de pizarrón; planes con el Avanzado en verde para jerarquía.
 - **Precios:** se leen de `/api/planes` (una sola fuente de verdad); el HTML trae el valor por defecto.
-- **Logo:** se usa el de la tiza con destellos. Su PNG tiene fondo blanco, por eso en cabecera marfil se funde con
-  `mix-blend-mode: multiply` y en pizarrón va dentro de una tarjeta blanca. Pendiente: versión SVG sin fondo.
+- **Logo (decidido):** el de la tiza con destellos. `img/logo.png` tiene fondo **transparente** (se generó quitando el blanco
+  con suavizado de bordes) y funciona sobre marfil/papel; sobre el verde del pizarrón va dentro de una tarjeta blanca porque el
+  texto de la marca es oscuro. `img/icono.svg` (icono vectorial) es el favicon y `img/icono.png` el respaldo y el icono de Apple;
+  `img/og.png` (1200×630) es la imagen al compartir en redes. Pendiente: el wordmark completo en vectores (hoy es PNG de 870 px).
 - **Legal y errores:** `terminos.html` y `privacidad.html` son **borradores** a revisar por un abogado; `error/404.html`
   y `error/5xx.html` llevan la marca.
 - **Móvil:** el historial es un panel lateral ("Historial"); las acciones secundarias van en el menú "Cuenta".

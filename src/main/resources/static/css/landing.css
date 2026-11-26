@@ -7,8 +7,7 @@ body.landing { height: auto; }
 
 /* ---------- Cabecera pública ---------- */
 .site-header { display: flex; align-items: center; gap: 1.5rem; padding: .75rem clamp(1.25rem, 4vw, 3.5rem); background: var(--marfil); }
-.site-logo img { display: block; height: 46px; width: auto; mix-blend-mode: multiply; } /* el PNG tiene fondo blanco: se funde con el marfil */
-.footer-inner .site-logo img { mix-blend-mode: normal; }
+.site-logo img { display: block; height: 46px; width: auto; }
 .site-nav { display: flex; gap: 1.6rem; margin-left: auto; }
 .site-nav a { color: var(--carbon); text-decoration: none; font-weight: 500; font-size: .95rem; padding: .3rem 0; border-bottom: 2px solid transparent; }
 .site-nav a:hover { border-bottom-color: var(--verde); }

@@ -77,6 +77,9 @@ class ApiFlowTest extends ApiTestBase {
     void cabecerasDeSeguridadPresentes() throws Exception {
         mvc.perform(get("/api/planes"))
                 .andExpect(header().exists("Content-Security-Policy"))
+                // Todo se sirve desde el propio sitio: la política no menciona dominios externos
+                .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("google"))))
+                .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("font-src 'self'")))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("X-Frame-Options", "DENY"))
                 .andExpect(header().exists("Permissions-Policy"));

@@ -1,4 +1,9 @@
 /* Tiza.ia – ver DESIGN.md. Pizarrón = estructura; marfil = lectura. */
+/* Fuentes de la marca alojadas en el propio sitio (SIL Open Font License): sin pedirlas a Google, más rápido y más privado. */
+@font-face { font-family: "DM Sans"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/fonts/dm-sans.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 500; font-display: swap; src: url("/fonts/poppins-500.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 600; font-display: swap; src: url("/fonts/poppins-600.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/poppins-700.woff2") format("woff2"); }
 :root {
   --bosque: #0f3d2e;
   --bosque-900: #0a2b20;

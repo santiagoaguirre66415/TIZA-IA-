@@ -29,8 +29,8 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .headers(h -> h
                 .contentSecurityPolicy(csp -> csp.policyDirectives(
-                    "default-src 'self'; style-src 'self' https://fonts.googleapis.com; "
-                    + "font-src https://fonts.gstatic.com; img-src 'self' data:; script-src 'self'; "
+                    "default-src 'self'; style-src 'self'; "
+                    + "font-src 'self'; img-src 'self' data:; script-src 'self'; "
                     + "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"))
                 .frameOptions(f -> f.deny())
                 .httpStrictTransportSecurity(s -> s.includeSubDomains(true).maxAgeInSeconds(31_536_000))
