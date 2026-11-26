@@ -28,9 +28,16 @@ public class AppUser {
     @Column(nullable = false, length = 20)
     private Role role = Role.USER;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
-    private Plan plan = Plan.NINGUNO;
+    /** Columna "plan" = código del plan (FK a plans). Se carga junto al usuario: es una fila pequeña. */
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "plan")
+    private Plan plan;
+
+    /** Consultas usadas en el periodo actual; se reinicia cuando se activa o renueva un plan. */
+    @Column(nullable = false)
+    private int periodUsed = 0;
+
+    private Instant planStartedAt;
 
     private Instant planExpiresAt;
 
@@ -64,7 +71,7 @@ public class AppUser {
     public void setTermsAcceptedAt(Instant termsAcceptedAt) { this.termsAcceptedAt = termsAcceptedAt; }
 
     public boolean planActive() {
-        return plan != Plan.NINGUNO && planExpiresAt != null && planExpiresAt.isAfter(Instant.now());
+        return plan != null && !plan.isNone() && planExpiresAt != null && planExpiresAt.isAfter(Instant.now());
     }
 
     public Long getId() { return id; }
@@ -80,6 +87,16 @@ public class AppUser {
     public void setRole(Role role) { this.role = role; }
     public Plan getPlan() { return plan; }
     public void setPlan(Plan plan) { this.plan = plan; }
+    public int getPeriodUsed() { return periodUsed; }
+    public Instant getPlanStartedAt() { return planStartedAt; }
+
+    /** Activa un periodo nuevo del plan: reinicia el consumo del cupo. */
+    public void startPeriod(Plan plan, Instant expiresAt) {
+        this.plan = plan;
+        this.planExpiresAt = expiresAt;
+        this.planStartedAt = Instant.now();
+        this.periodUsed = 0;
+    }
     public Instant getPlanExpiresAt() { return planExpiresAt; }
     public void setPlanExpiresAt(Instant planExpiresAt) { this.planExpiresAt = planExpiresAt; }
     public Instant getCreatedAt() { return createdAt; }

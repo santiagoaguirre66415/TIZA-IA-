@@ -6,12 +6,12 @@ import com.tizaia.model.Payment;
 import com.tizaia.model.Plan;
 import com.tizaia.payment.WompiClient;
 import com.tizaia.repository.Repositories.PaymentRepository;
+import com.tizaia.repository.Repositories.PlanRepository;
 import com.tizaia.repository.Repositories.UserRepository;
 import com.tizaia.service.Dto.*;
 import com.tizaia.web.ApiException;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -34,12 +34,14 @@ public class PagoService {
 
     private final UserRepository users;
     private final PaymentRepository payments;
+    private final PlanRepository planRepo;
     private final WompiClient wompi;
     private final AuditService audit;
     private final String publicUrl;
 
-    public PagoService(UserRepository users, PaymentRepository payments, WompiClient wompi, AuditService audit,
-                       @Value("${tiza.public-url}") String publicUrl) {
+    public PagoService(UserRepository users, PaymentRepository payments, PlanRepository planRepo, WompiClient wompi,
+                       AuditService audit, @Value("${tiza.public-url}") String publicUrl) {
+        this.planRepo = planRepo;
         this.users = users;
         this.payments = payments;
         this.wompi = wompi;
@@ -47,25 +49,37 @@ public class PagoService {
         this.publicUrl = publicUrl;
     }
 
+    /** Planes que se pueden comprar hoy (activos, sin el plan interno "Sin plan"). */
     public List<PlanView> plans() {
-        return Arrays.stream(Plan.values()).filter(p -> p != Plan.NINGUNO)
-                .map(p -> new PlanView(p, p.label(), p.priceCop(), p.rag())).toList();
+        return planRepo.findByActiveTrueAndCodeNotOrderBySortOrderAsc(Plan.NONE).stream()
+                .map(p -> new PlanView(p.getCode(), p.getLabel(), p.getPriceCop(), p.isRag(), p.getQuota())).toList();
+    }
+
+    /** Suscripción del usuario: plan, uso del cupo y sus últimos pagos (solo los suyos). */
+    @Transactional(readOnly = true)
+    public SubscriptionView subscription(Long userId) {
+        AppUser user = users.findById(userId).orElseThrow(() -> new ApiException(401, "Sesión inválida"));
+        List<PaymentView> history = payments.findTop20ByUserIdOrderByIdDesc(userId).stream()
+                .map(p -> new PaymentView(p.getReference(), p.getPlan().getLabel(), p.getAmountCop(),
+                        p.getStatus().name(), p.getCreatedAt(), p.getPaidAt())).toList();
+        return new SubscriptionView(AuthService.view(user), history);
     }
 
     @Transactional
-    public CheckoutResponse checkout(Long userId, Plan plan) {
-        if (plan == Plan.NINGUNO) throw new ApiException(400, "Plan inválido");
+    public CheckoutResponse checkout(Long userId, String planCode) {
+        Plan plan = planRepo.findById(planCode).filter(p -> p.isActive() && !p.isNone() && p.getPriceCop() > 0)
+                .orElseThrow(() -> new ApiException(400, "Plan inválido"));
         AppUser user = users.findById(userId).orElseThrow(() -> new ApiException(401, "Sesión inválida"));
         String reference = "TIZA-" + UUID.randomUUID();
 
         if (!wompi.configured()) {
             if (!simulatedAllowed()) throw new ApiException(503, "La pasarela de pagos no está configurada.");
-            payments.save(new Payment(user, plan, plan.priceCop(), reference));
-            return new CheckoutResponse(publicUrl + "/pago-simulado.html?id=" + SIM_PREFIX + reference + "&plan=" + plan.name(), true);
+            payments.save(new Payment(user, plan, plan.getPriceCop(), reference));
+            return new CheckoutResponse(publicUrl + "/pago-simulado.html?id=" + SIM_PREFIX + reference + "&plan=" + plan.getCode(), true);
         }
-        payments.save(new Payment(user, plan, plan.priceCop(), reference));
-        audit.record(userId, "CHECKOUT_STARTED", reference + " " + plan, null);
-        return new CheckoutResponse(wompi.checkoutUrl(reference, plan.priceCop(), publicUrl + "/app.html", user.getEmail()), false);
+        payments.save(new Payment(user, plan, plan.getPriceCop(), reference));
+        audit.record(userId, "CHECKOUT_STARTED", reference + " " + plan.getCode(), null);
+        return new CheckoutResponse(wompi.checkoutUrl(reference, plan.getPriceCop(), publicUrl + "/app.html", user.getEmail()), false);
     }
 
     /** Retorno del navegador: se consulta a Wompi (o se simula en local) y se aplica el resultado. */
@@ -126,13 +140,14 @@ public class PagoService {
                     throw new ApiException(400, "El monto del pago no coincide");
                 }
                 AppUser user = p.getUser();
-                Instant base = user.planActive() && user.getPlan() == p.getPlan() ? user.getPlanExpiresAt() : Instant.now();
-                user.setPlan(p.getPlan());
-                user.setPlanExpiresAt(base.plus(PLAN_DURATION));
+                boolean renewal = user.planActive() && user.getPlan().getCode().equals(p.getPlan().getCode());
+                Instant base = renewal ? user.getPlanExpiresAt() : Instant.now();
+                // Cada pago de 30 días trae un cupo nuevo (también al renovar).
+                user.startPeriod(p.getPlan(), base.plus(PLAN_DURATION));
                 p.setStatus(Payment.Status.PAID);
                 p.setPaidAt(Instant.now());
                 p.setProviderTransactionId(tx.path("id").asText(null));
-                audit.record(user.getId(), "PAYMENT_APPROVED", p.getReference() + " " + p.getPlan(), null);
+                audit.record(user.getId(), "PAYMENT_APPROVED", p.getReference() + " " + p.getPlan().getCode(), null);
             }
             case "DECLINED", "VOIDED", "ERROR" -> {
                 p.setStatus(Payment.Status.DECLINED);

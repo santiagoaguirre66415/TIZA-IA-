@@ -50,7 +50,9 @@ El plan se activa solo cuando Wompi lo confirma (evento firmado o consulta direc
 - `Dockerfile` multi-etapa (usuario sin privilegios, health check en `/actuator/health`). CI en `.github/workflows/ci.yml`.
 - El esquema de BD lo gobiernan **migraciones Flyway** (`src/main/resources/db/migration`). Para cambiar la base:
   crea `V3__descripcion.sql`; nunca edites una migracion ya aplicada. Hibernate solo **valida** (`ddl-auto: validate`).
-- Una base creada por el prototipo anterior se adopta automaticamente como V1 y recibe V2.
+- Una base **PostgreSQL** creada por el prototipo anterior se adopta como V1 y recibe V2 y V3. Una base **H2 local** del
+  prototipo no es compatible (H2 creo columnas `ENUM`): muevela de `./data` y la app creara una nueva.
+- Las migraciones aun no se han probado contra PostgreSQL real; hazlo antes del primer despliegue.
 ## Hito inicial: validar la API de Gemini con Postman
 
 `POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`
@@ -84,7 +86,7 @@ static/ (HTML+CSS+JS)  ──fetch JSON──►  web/Controllers  ──►  se
 | RF-08 | Roles `USER`/`ADMIN` + plan; `/api/admin/**` solo ADMIN; documentos solo Avanzado |
 | RF-09 | Access JWT HS256 de 15 min en memoria + refresh token rotativo en cookie HttpOnly/SameSite=Strict (14 dias, hash en BD, deteccion de reutilizacion) |
 | RF-10, RF-11 | `css/tiza.css` (verde bosque, botones verdes con texto blanco, logo) conservando consulta central, envio e historial |
-| RF-12 | Plan Basico $20.000 y Avanzado $100.000 COP/mes (`Plan`) |
+| RF-12 | Plan Basico $20.000 (100 consultas/mes) y Avanzado $100.000 (400/mes) COP. Los planes viven en la tabla `plans` y se editan desde `/admin.html`; el cupo se reserva de forma atomica y se reinicia con cada pago; `/cuenta.html` muestra suscripcion, uso y pagos |
 | RF-13 | Wompi: checkout con firma de integridad, webhook con checksum y consulta directa a la API (`WompiClient`, `PagoService`) |
 | RF-14, RF-15 | `CryptoService`: AES-256-GCM, clave derivada por usuario, IV aleatorio; se descifra solo para el dueño |
 | RNF-01 | BCrypt (costo 12) + politica de contraseñas (10+ caracteres, no comunes, limite de 72 bytes) |

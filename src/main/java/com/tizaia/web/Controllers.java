@@ -160,6 +160,9 @@ public final class Controllers {
         @GetMapping("/planes")
         public List<PlanView> planes() { return pagos.plans(); }
 
+        @GetMapping("/suscripcion")
+        public SubscriptionView suscripcion(@AuthenticationPrincipal AuthUser user) { return pagos.subscription(user.id()); }
+
         @PostMapping("/pagos/checkout")
         public CheckoutResponse checkout(@AuthenticationPrincipal AuthUser user, @Valid @RequestBody CheckoutRequest req) {
             limiter.check("checkout:" + user.id(), 10, Duration.ofMinutes(10));
@@ -207,6 +210,15 @@ public final class Controllers {
         public AdminUserView estado(@AuthenticationPrincipal AuthUser actor, @PathVariable Long id,
                                     @Valid @RequestBody SetEnabledRequest req, HttpServletRequest http) {
             return admin.setEnabled(actor.id(), id, req.enabled(), ip(http));
+        }
+
+        @GetMapping("/planes")
+        public List<AdminPlanView> planes() { return admin.listPlans(); }
+
+        @PutMapping("/planes/{code}")
+        public AdminPlanView editarPlan(@AuthenticationPrincipal AuthUser actor, @PathVariable String code,
+                                        @Valid @RequestBody UpdatePlanRequest req, HttpServletRequest http) {
+            return admin.updatePlan(actor.id(), code, req, ip(http));
         }
 
         @GetMapping("/auditoria")

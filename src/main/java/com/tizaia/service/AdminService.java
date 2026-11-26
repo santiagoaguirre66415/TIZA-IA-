@@ -1,8 +1,10 @@
 package com.tizaia.service;
 
 import com.tizaia.model.AppUser;
+import com.tizaia.model.Plan;
 import com.tizaia.model.Role;
 import com.tizaia.repository.Repositories.AuditRepository;
+import com.tizaia.repository.Repositories.PlanRepository;
 import com.tizaia.repository.Repositories.UserRepository;
 import com.tizaia.security.RefreshTokenService;
 import com.tizaia.service.Dto.*;
@@ -22,7 +24,11 @@ public class AdminService {
     private final AuditService audit;
     private final RefreshTokenService refresh;
 
-    public AdminService(UserRepository users, AuditRepository auditRepo, AuditService audit, RefreshTokenService refresh) {
+    private final PlanRepository plans;
+
+    public AdminService(UserRepository users, AuditRepository auditRepo, AuditService audit,
+                        RefreshTokenService refresh, PlanRepository plans) {
+        this.plans = plans;
         this.users = users;
         this.auditRepo = auditRepo;
         this.audit = audit;
@@ -37,10 +43,34 @@ public class AdminService {
     @Transactional
     public AdminUserView setPlan(Long actorId, Long id, SetPlanRequest req, String ip) {
         AppUser u = find(id);
-        u.setPlan(req.plan());
-        u.setPlanExpiresAt(req.plan().priceCop() == 0 ? null : Instant.now().plus(Duration.ofDays(req.days())));
-        audit.record(actorId, "ADMIN_SET_PLAN", "user=" + id + " plan=" + req.plan() + " days=" + req.days(), ip);
+        Plan plan = plans.findById(req.plan()).orElseThrow(() -> new ApiException(400, "Plan inválido"));
+        // Asignar un plan inicia un periodo nuevo (cupo en cero), igual que un pago.
+        u.startPeriod(plan, plan.isNone() ? null : Instant.now().plus(Duration.ofDays(req.days())));
+        audit.record(actorId, "ADMIN_SET_PLAN", "user=" + id + " plan=" + plan.getCode() + " days=" + req.days(), ip);
         return view(u);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminPlanView> listPlans() {
+        return plans.findByCodeNotOrderBySortOrderAsc(Plan.NONE).stream().map(AdminService::planView).toList();
+    }
+
+    /** Cambia precio, cupo o visibilidad. Solo afecta compras nuevas: los pagos ya iniciados conservan su monto. */
+    @Transactional
+    public AdminPlanView updatePlan(Long actorId, String code, UpdatePlanRequest req, String ip) {
+        Plan p = plans.findById(code).filter(x -> !x.isNone()).orElseThrow(() -> new ApiException(404, "Plan no encontrado"));
+        p.setLabel(req.label().trim());
+        p.setPriceCop(req.priceCop());
+        p.setQuota(req.quota());
+        p.setRag(req.rag());
+        p.setActive(req.active());
+        audit.record(actorId, "ADMIN_EDIT_PLAN", "plan=" + code + " price=" + req.priceCop() + " quota=" + req.quota()
+                + " rag=" + req.rag() + " active=" + req.active(), ip);
+        return planView(p);
+    }
+
+    private static AdminPlanView planView(Plan p) {
+        return new AdminPlanView(p.getCode(), p.getLabel(), p.getPriceCop(), p.isRag(), p.getQuota(), p.isActive());
     }
 
     @Transactional
@@ -84,6 +114,6 @@ public class AdminService {
 
     private static AdminUserView view(AppUser u) {
         return new AdminUserView(u.getId(), u.getName(), u.getInstitution(), u.getEmail(), u.getRole(),
-                u.getPlan(), u.planActive(), u.getPlanExpiresAt(), u.getCreatedAt(), u.isEnabled());
+                u.getPlan().getCode(), u.planActive(), u.getPlanExpiresAt(), u.getCreatedAt(), u.isEnabled());
     }
 }

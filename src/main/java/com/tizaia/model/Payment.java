@@ -21,10 +21,11 @@ public class Payment {
     @JoinColumn(name = "user_id")
     private AppUser user;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "plan")
     private Plan plan;
 
+    /** Monto cobrado: instantánea del precio al iniciar el checkout (el precio del plan puede cambiar después). */
     @Column(nullable = false)
     private long amountCop;
 
@@ -57,6 +58,7 @@ public class Payment {
     public Plan getPlan() { return plan; }
     public long getAmountCop() { return amountCop; }
     public String getReference() { return reference; }
+    public Instant getCreatedAt() { return createdAt; }
     public Status getStatus() { return status; }
     public void setStatus(Status status) { this.status = status; }
     public String getProviderTransactionId() { return providerTransactionId; }

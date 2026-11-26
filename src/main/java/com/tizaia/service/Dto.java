@@ -1,6 +1,5 @@
 package com.tizaia.service;
 
-import com.tizaia.model.Plan;
 import com.tizaia.model.Role;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
@@ -31,10 +30,11 @@ public final class Dto {
     public record AuthResponse(String token, UserView user) {}
 
     public record UserView(Long id, String name, String institution, String email, Role role,
-                           Plan plan, String planLabel, boolean planActive, Instant planExpiresAt) {}
+                           String plan, String planLabel, boolean planActive, Instant planExpiresAt,
+                           int quota, int used) {}
 
     public record AdminUserView(Long id, String name, String institution, String email, Role role,
-                                Plan plan, boolean planActive, Instant planExpiresAt, Instant createdAt,
+                                String plan, boolean planActive, Instant planExpiresAt, Instant createdAt,
                                 boolean enabled) {}
 
     public record AskRequest(Long conversationId,
@@ -52,9 +52,22 @@ public final class Dto {
 
     public record ConversationDetail(Long id, String title, List<MessageView> messages) {}
 
-    public record PlanView(Plan plan, String label, long priceCop, boolean rag) {}
+    public record PlanView(String plan, String label, long priceCop, boolean rag, int quota) {}
 
-    public record CheckoutRequest(@NotNull(message = "Elige un plan") Plan plan) {}
+    public record AdminPlanView(String code, String label, long priceCop, boolean rag, int quota, boolean active) {}
+
+    public record UpdatePlanRequest(
+            @NotBlank(message = "El nombre del plan es obligatorio") @Size(max = 60) String label,
+            @Min(value = 1000, message = "El precio mínimo es $1.000 COP") @Max(10_000_000) long priceCop,
+            @Min(value = 1, message = "El cupo mínimo es 1 consulta") @Max(100_000) int quota,
+            boolean rag, boolean active) {}
+
+    public record PaymentView(String reference, String planLabel, long amountCop, String status,
+                              Instant createdAt, Instant paidAt) {}
+
+    public record SubscriptionView(UserView user, List<PaymentView> payments) {}
+
+    public record CheckoutRequest(@NotBlank(message = "Elige un plan") @Size(max = 20) String plan) {}
 
     public record CheckoutResponse(String checkoutUrl, boolean simulated) {}
 
@@ -63,7 +76,7 @@ public final class Dto {
 
     public record ConfirmResponse(String status, UserView user) {}
 
-    public record SetPlanRequest(@NotNull Plan plan, @Min(1) @Max(3650) int days) {}
+    public record SetPlanRequest(@NotBlank @Size(max = 20) String plan, @Min(1) @Max(3650) int days) {}
 
     public record SetRoleRequest(@NotNull Role role) {}
 

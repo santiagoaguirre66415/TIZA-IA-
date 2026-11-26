@@ -28,11 +28,15 @@ public class DataInitializer implements CommandLineRunner {
     private final String adminPassword;
     private final boolean prod;
 
-    public DataInitializer(UserRepository users, KnowledgeRepository knowledge, PasswordEncoder encoder,
+    private final com.tizaia.repository.Repositories.PlanRepository plans;
+
+    public DataInitializer(com.tizaia.repository.Repositories.PlanRepository plans,
+                           UserRepository users, KnowledgeRepository knowledge, PasswordEncoder encoder,
                            @Value("${tiza.admin.email}") String adminEmail,
                            @Value("${tiza.admin.password:}") String adminPassword,
                            org.springframework.core.env.Environment env) {
         this.prod = env.acceptsProfiles(org.springframework.core.env.Profiles.of("prod"));
+        this.plans = plans;
         this.users = users;
         this.knowledge = knowledge;
         this.encoder = encoder;
@@ -59,6 +63,7 @@ public class DataInitializer implements CommandLineRunner {
             admin.setEmail(adminEmail.toLowerCase());
             admin.setPasswordHash(encoder.encode(pwd));
             admin.setRole(Role.ADMIN);
+            admin.setPlan(plans.findById(com.tizaia.model.Plan.NONE).orElseThrow());
             users.save(admin);
             if (generated) {
                 log.warn("Administrador creado: {} / contraseña temporal: {}  (cámbiala o define TIZA_ADMIN_PASSWORD)", adminEmail, pwd);

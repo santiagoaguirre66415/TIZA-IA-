@@ -55,6 +55,14 @@ input, select, textarea {
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--verde); box-shadow: 0 0 0 3px rgba(17, 122, 94, .22); }
 textarea { resize: vertical; min-height: 4.5rem; }
 .only-mobile { display: none; }
+.sub-card { background: var(--papel); border: 1.5px solid var(--linea); border-radius: var(--r-lg); padding: 1.5rem; margin-top: 1.5rem; }
+.sub-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.sub-head h2 { font-size: 1.5rem; }
+.usage { margin-top: 1.4rem; }
+.usage-line { font-weight: 500; margin-bottom: .5rem; }
+.bar { height: 12px; border-radius: 999px; background: var(--linea); overflow: hidden; }
+.bar > span { display: block; height: 100%; width: 0; background: var(--verde); border-radius: 999px; transition: width .3s; }
+.bar.warn > span { background: var(--dorado); }
 .section-title { font-size: 1.35rem; margin: 2.5rem 0 0; }
 tr.off td { color: var(--carbon-suave); text-decoration: line-through; }
 tr.off td:last-child { text-decoration: none; }

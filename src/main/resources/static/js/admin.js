@@ -60,9 +60,43 @@ function row(u, myId) {
   return tr;
 }
 
+const plansBody = document.getElementById("plans");
+
+function planRow(p) {
+  const tr = document.createElement("tr");
+  const field = (type, value, label, attrs = {}) => {
+    const i = document.createElement("input");
+    i.type = type; i.setAttribute("aria-label", `${label} (${p.code})`);
+    if (type === "checkbox") i.checked = value; else i.value = value;
+    Object.assign(i, attrs);
+    return i;
+  };
+  const label = field("text", p.label, "Nombre", { maxLength: 60 });
+  const price = field("number", p.priceCop, "Precio", { min: 1000, step: 1000 });
+  const quota = field("number", p.quota, "Cupo mensual", { min: 1 });
+  const rag = field("checkbox", p.rag, "Incluye documentos");
+  const active = field("checkbox", p.active, "A la venta");
+  for (const i of [price, quota]) i.style.width = "8rem";
+  for (const i of [rag, active]) i.style.width = "auto";
+
+  const save = document.createElement("button");
+  save.className = "btn small"; save.type = "button"; save.textContent = "Guardar";
+  save.addEventListener("click", async () => {
+    try {
+      await api(`/api/admin/planes/${p.code}`, { method: "PUT", body: {
+        label: label.value, priceCop: Number(price.value), quota: Number(quota.value), rag: rag.checked, active: active.checked } });
+      toast("Plan actualizado");
+    } catch (e) { toast(e.message); }
+  });
+  tr.append(cell(p.code), cell(label), cell(price), cell(quota), cell(rag), cell(active), cell(save));
+  return tr;
+}
+
 async function load() {
   const me = await api("/api/me");
-  const [users, events] = await Promise.all([api("/api/admin/usuarios"), api("/api/admin/auditoria")]);
+  const [users, events, plans] = await Promise.all([api("/api/admin/usuarios"), api("/api/admin/auditoria"), api("/api/admin/planes")]);
+  plansBody.innerHTML = "";
+  plans.forEach((p) => plansBody.append(planRow(p)));
   tbody.innerHTML = "";
   users.forEach((u) => tbody.append(row(u, me.id)));
   auditBody.innerHTML = "";

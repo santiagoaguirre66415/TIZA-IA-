@@ -8,6 +8,8 @@ fetch("/api/planes")
     for (const p of plans) {
       const el = document.querySelector(`[data-price="${p.plan}"]`);
       if (el) el.textContent = fmtCop(p.priceCop);
+      const q = document.querySelector(`[data-quota="${p.plan}"]`);
+      if (q) q.textContent = p.quota;
     }
   })
   .catch(() => { /* se mantienen los precios del HTML */ });

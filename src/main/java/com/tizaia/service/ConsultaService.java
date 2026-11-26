@@ -64,6 +64,22 @@ public class ConsultaService {
                         String system, String newTitle) {
         AppUser user = requireActivePlan(userId);
 
+        // Se reserva 1 consulta del cupo antes de llamar a la IA (atómico: peticiones simultáneas no lo superan).
+        int quota = user.getPlan().getQuota();
+        if (users.reserveQuery(userId, quota) == 0) {
+            throw new ApiException(402, "Alcanzaste el límite de " + quota + " consultas de tu plan este periodo. "
+                    + "Renueva tu plan para seguir consultando.");
+        }
+        try {
+            return answer(user, userId, conversationId, storedPrompt, effectivePrompt, system, newTitle);
+        } catch (RuntimeException e) {
+            users.refundQuery(userId); // si la consulta no se pudo atender, no se descuenta del cupo
+            throw e;
+        }
+    }
+
+    private AskResponse answer(AppUser user, Long userId, Long conversationId, String storedPrompt,
+                               String effectivePrompt, String system, String newTitle) {
         List<Turn> turns = new ArrayList<>();
         if (conversationId != null) {
             Conversation conv = conversations.findByIdAndOwnerId(conversationId, userId)

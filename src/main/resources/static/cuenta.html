@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tiza.ia – Mi suscripción</title>
+  <link rel="icon" href="/img/icono.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Poppins:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="/css/tiza.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/app.html"><img src="/img/icono.png" alt=""> Tiza IA</a>
+    <span class="spacer"></span>
+    <a class="btn small outline" href="/app.html">Volver a consultas</a>
+  </header>
+
+  <main class="page">
+    <h1>Mi suscripción</h1>
+    <p class="sub">Tu plan, el uso de este periodo y tus pagos.</p>
+
+    <section class="sub-card" aria-labelledby="plan-title">
+      <div class="sub-head">
+        <div>
+          <h2 id="plan-title">Cargando…</h2>
+          <p id="plan-meta" class="hint"></p>
+        </div>
+        <button id="btn-renew" class="btn" type="button">Renovar o cambiar de plan</button>
+      </div>
+      <div class="usage" id="usage" hidden>
+        <div class="usage-line"><span id="usage-text"></span></div>
+        <div class="bar" role="progressbar" aria-labelledby="usage-text" aria-valuemin="0" id="bar"><span id="bar-fill"></span></div>
+      </div>
+    </section>
+
+    <h2 class="section-title">Historial de pagos</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Fecha</th><th>Plan</th><th>Monto</th><th>Estado</th><th>Referencia</th></tr></thead>
+        <tbody id="payments"></tbody>
+      </table>
+    </div>
+    <p id="payments-empty" class="empty" hidden>Aún no tienes pagos.</p>
+  </main>
+
+  <dialog id="plans-dialog" aria-labelledby="plans-title">
+    <h2 id="plans-title">Elige tu plan</h2>
+    <p class="sub">Cada pago dura 30 días y trae un cupo nuevo de consultas. El pago se procesa en Wompi; Tiza.ia nunca guarda datos de tu tarjeta.</p>
+    <div id="plans" class="plans"></div>
+    <div class="dialog-actions"><button class="btn outline" type="button" data-close>Cerrar</button></div>
+  </dialog>
+
+  <script type="module" src="/js/cuenta.js"></script>
+</body>
+</html>

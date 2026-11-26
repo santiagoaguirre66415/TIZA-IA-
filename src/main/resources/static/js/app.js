@@ -100,14 +100,21 @@ function resetChat() {
 /* ---------- Usuario y plan ---------- */
 function renderUser() {
   const badge = $("plan-badge");
+  const left = me.quota - me.used;
   if (me.planActive) {
-    badge.textContent = `${me.planLabel} · vence ${fmtDate(me.planExpiresAt)}`;
+    badge.textContent = `${me.planLabel} · ${me.used}/${me.quota} consultas · vence ${fmtDate(me.planExpiresAt)}`;
     badge.classList.add("active");
   } else {
     badge.textContent = "Sin plan activo";
     badge.classList.remove("active");
   }
-  $("banner").hidden = me.planActive;
+  // Aviso: sin plan, cupo agotado o quedan pocas consultas (10 % o menos).
+  let text = "";
+  if (!me.planActive) text = "Necesitas un plan activo para realizar consultas.";
+  else if (left <= 0) text = "Agotaste las consultas de tu plan en este periodo. Renueva para seguir consultando.";
+  else if (left <= Math.ceil(me.quota * 0.1)) text = `Te quedan ${left} ${left === 1 ? "consulta" : "consultas"} en este periodo.`;
+  $("banner-text").textContent = text;
+  $("banner").hidden = !text;
   $("link-admin").hidden = me.role !== "ADMIN";
 }
 
@@ -175,11 +182,13 @@ $("composer").addEventListener("submit", async (e) => {
     pending.remove();
     addMessage("model", res.answer);
     currentId = res.conversationId;
+    me.used += 1;
+    renderUser();
     loadHistory();
   } catch (err) {
     pending.remove();
     addMessage("model", err.message, "error");
-    if (err.status === 402) openPlans();
+    if (err.status === 402) { api("/api/me").then((u) => { me = u; renderUser(); }).catch(() => {}); openPlans(); }
   } finally {
     $("send").disabled = false;
     $("prompt").focus();
@@ -194,8 +203,8 @@ async function openPlans() {
   box.innerHTML = "";
   for (const p of plans) {
     const features = p.rag
-      ? ["Todo lo del Plan Básico", "Base de conocimiento jurídica anonimizada (RAG)", "Generación de resoluciones y documentos"]
-      : ["Consultas con agentes de IA estándar", "Historial cifrado de tus casos", "Contexto propio por cada caso"];
+      ? [`${p.quota} consultas o documentos al mes`, "Base de conocimiento jurídica anonimizada (RAG)", "Generación de resoluciones y documentos"]
+      : [`${p.quota} consultas al mes`, "Historial cifrado de tus casos", "Contexto propio por cada caso"];
     const card = document.createElement("article");
     card.className = "plan" + (p.rag ? " featured" : "");
     card.innerHTML =
@@ -238,6 +247,8 @@ $("doc-form").addEventListener("submit", async (e) => {
     const res = await api("/api/documentos", { method: "POST", body: { tipo: $("doc-tipo").value, hechos: $("doc-hechos").value } });
     $("doc-dialog").close();
     $("doc-hechos").value = "";
+    me.used += 1;
+    renderUser();
     await loadHistory();
     openConversation(res.conversationId);
   } catch (err) {

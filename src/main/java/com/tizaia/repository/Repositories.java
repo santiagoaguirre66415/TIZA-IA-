@@ -16,6 +16,22 @@ public final class Repositories {
         Optional<AppUser> findByEmail(String email);
         boolean existsByEmail(String email);
         boolean existsByRole(Role role);
+
+        /** Reserva atómica de 1 consulta: no hace nada (0 filas) si el cupo ya se agotó, aun con peticiones simultáneas. */
+        @Modifying
+        @org.springframework.transaction.annotation.Transactional
+        @Query("update AppUser u set u.periodUsed = u.periodUsed + 1 where u.id = :id and u.periodUsed < :quota")
+        int reserveQuery(Long id, int quota);
+
+        @Modifying
+        @org.springframework.transaction.annotation.Transactional
+        @Query("update AppUser u set u.periodUsed = u.periodUsed - 1 where u.id = :id and u.periodUsed > 0")
+        int refundQuery(Long id);
+    }
+
+    public interface PlanRepository extends JpaRepository<Plan, String> {
+        List<Plan> findByActiveTrueAndCodeNotOrderBySortOrderAsc(String excludedCode);
+        List<Plan> findByCodeNotOrderBySortOrderAsc(String excludedCode);
     }
 
     public interface ConversationRepository extends JpaRepository<Conversation, Long> {
@@ -37,6 +53,7 @@ public final class Repositories {
         @Query("select p from Payment p where p.reference = :reference")
         Optional<Payment> lockByReference(String reference);
         Optional<Payment> findByReferenceAndUserId(String reference, Long userId);
+        List<Payment> findTop20ByUserIdOrderByIdDesc(Long userId);
     }
 
     public interface KnowledgeRepository extends JpaRepository<KnowledgeEntry, Long> {}

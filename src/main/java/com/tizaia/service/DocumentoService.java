@@ -30,7 +30,7 @@ public class DocumentoService {
 
     public AskResponse generar(Long userId, DocumentRequest req) {
         AppUser user = consultas.requireActivePlan(userId);
-        if (!user.getPlan().rag()) {
+        if (!user.getPlan().isRag()) {
             throw new ApiException(403, "La generación de documentos está incluida en el Plan Avanzado.");
         }
         String tipo = req.tipo().strip();

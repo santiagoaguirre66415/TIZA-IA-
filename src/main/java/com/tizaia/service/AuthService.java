@@ -1,6 +1,7 @@
 package com.tizaia.service;
 
 import com.tizaia.model.AppUser;
+import com.tizaia.repository.Repositories.PlanRepository;
 import com.tizaia.repository.Repositories.UserRepository;
 import com.tizaia.security.JwtService;
 import com.tizaia.security.PasswordPolicy;
@@ -30,8 +31,11 @@ public class AuthService {
     private final AuditService audit;
     private final String dummyHash;
 
+    private final PlanRepository plans;
+
     public AuthService(UserRepository users, PasswordEncoder encoder, JwtService jwt,
-                       RefreshTokenService refresh, AuditService audit) {
+                       RefreshTokenService refresh, AuditService audit, PlanRepository plans) {
+        this.plans = plans;
         this.users = users;
         this.encoder = encoder;
         this.jwt = jwt;
@@ -51,6 +55,7 @@ public class AuthService {
         u.setEmail(email);
         u.setPasswordHash(encoder.encode(req.password()));
         u.setTermsAcceptedAt(Instant.now());
+        u.setPlan(plans.findById(com.tizaia.model.Plan.NONE).orElseThrow());
         try {
             users.save(u);
         } catch (DataIntegrityViolationException e) { // carrera entre dos registros simultáneos
@@ -130,7 +135,9 @@ public class AuthService {
     private static String normalize(String email) { return email.trim().toLowerCase(Locale.ROOT); }
 
     public static UserView view(AppUser u) {
+        boolean active = u.planActive();
         return new UserView(u.getId(), u.getName(), u.getInstitution(), u.getEmail(), u.getRole(),
-                u.getPlan(), u.getPlan().label(), u.planActive(), u.getPlanExpiresAt());
+                u.getPlan().getCode(), u.getPlan().getLabel(), active, u.getPlanExpiresAt(),
+                active ? u.getPlan().getQuota() : 0, u.getPeriodUsed());
     }
 }
