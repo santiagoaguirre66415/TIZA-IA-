@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Recuperar contraseña – Tiza IA</title>
+  <link rel="icon" href="/img/icono.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Poppins:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="/css/tiza.css">
+</head>
+<body>
+  <main class="center-card">
+    <section class="card">
+      <h1>Recuperar contraseña</h1>
+      <p class="sub">Escribe tu correo y te enviaremos un enlace para crear una contraseña nueva.</p>
+      <form id="form" novalidate>
+        <label for="email">Correo</label>
+        <input id="email" type="email" autocomplete="email" maxlength="160" required>
+        <button class="btn block" type="submit">Enviar enlace</button>
+      </form>
+      <p id="msg" class="msg" role="alert"></p>
+      <p class="hint"><a href="/acceso.html">Volver a ingresar</a></p>
+    </section>
+  </main>
+  <script type="module" src="/js/recuperar.js"></script>
+</body>
+</html>

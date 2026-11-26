@@ -63,6 +63,7 @@ public class DataInitializer implements CommandLineRunner {
             admin.setEmail(adminEmail.toLowerCase());
             admin.setPasswordHash(encoder.encode(pwd));
             admin.setRole(Role.ADMIN);
+            admin.setEmailVerified(true);
             admin.setPlan(plans.findById(com.tizaia.model.Plan.NONE).orElseThrow());
             users.save(admin);
             if (generated) {
@@ -71,7 +72,9 @@ public class DataInitializer implements CommandLineRunner {
                 log.info("Administrador creado: {}", adminEmail);
             }
         }
-        if (knowledge.count() == 0) {
+        // El contenido de ejemplo solo se siembra en desarrollo: en producción la base empieza vacía y el administrador
+        // carga normativa real y revisada (panel de administración > Base de conocimiento).
+        if (!prod && knowledge.count() == 0) {
             // Base de ejemplo con descripciones generales; el contenido debe ser validado por un abogado antes de producción.
             knowledge.saveAll(List.of(
                 new KnowledgeEntry("Ley 115 de 1994 – Ley General de Educación",

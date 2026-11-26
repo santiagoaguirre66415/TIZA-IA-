@@ -22,6 +22,16 @@ abstract class ApiTestBase {
 
     @Autowired protected MockMvc mvc;
     @Autowired protected ObjectMapper json;
+    @Autowired protected com.tizaia.repository.Repositories.UserRepository users;
+    /** El correo real nunca sale en las pruebas: se captura lo que se enviaría. */
+    @org.springframework.test.context.bean.override.mockito.MockitoBean protected com.tizaia.mail.MailService mail;
+
+    /** Marca el correo como verificado (equivale a abrir el enlace), para pruebas que no tratan de la verificación. */
+    protected void markVerified(String email) {
+        var u = users.findByEmail(email.toLowerCase()).orElseThrow();
+        u.setEmailVerified(true);
+        users.save(u);
+    }
 
     protected static String newIp() { int n = IP.getAndIncrement(); return "10.1." + (n / 250) + "." + (n % 250 + 1); }
 
@@ -39,8 +49,10 @@ abstract class ApiTestBase {
 
     /** Registra y devuelve la respuesta completa (token en JSON, refresh en cookie). */
     protected MvcResult register(String email) throws Exception {
-        return mvc.perform(from(post("/api/auth/register"), newIp()).contentType(MediaType.APPLICATION_JSON)
+        MvcResult r = mvc.perform(from(post("/api/auth/register"), newIp()).contentType(MediaType.APPLICATION_JSON)
                 .content(registerBody(email, PASSWORD, true))).andExpect(status().isCreated()).andReturn();
+        markVerified(email);
+        return r;
     }
 
     protected String registerToken(String email) throws Exception {

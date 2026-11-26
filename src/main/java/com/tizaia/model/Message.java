@@ -37,6 +37,7 @@ public class Message {
     }
 
     public Long getId() { return id; }
+    public Conversation getConversation() { return conversation; }
     public Author getAuthor() { return author; }
     public String getContentEnc() { return contentEnc; }
     public Instant getCreatedAt() { return createdAt; }

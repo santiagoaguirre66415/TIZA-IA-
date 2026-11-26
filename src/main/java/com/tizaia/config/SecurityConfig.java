@@ -37,7 +37,8 @@ public class SecurityConfig {
                 .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
                 .permissionsPolicyHeader(p -> p.policy("camera=(), microphone=(), geolocation=(), payment=()")))
             .authorizeHttpRequests(a -> a
-                .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout").permitAll()
+                .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout",
+                        "/api/auth/forgot", "/api/auth/reset", "/api/auth/verify").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/planes").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/pagos/wompi/webhook").permitAll() // firma verificada en el controlador
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()

@@ -20,11 +20,21 @@ spring:
   autoconfigure:
     # La app autentica con JWT propio; evita el usuario en memoria con contraseña generada.
     exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+  mail:
+    # El host/usuario/clave llegan por SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD.
+    # Sin host no se crea el cliente SMTP (en dev los correos van al log; en prod la app no arranca).
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   jackson:
     default-property-inclusion: non_null
   servlet:
     multipart:
-      max-request-size: 1MB
+      max-file-size: 5MB
+      max-request-size: 6MB
 
 server:
   port: ${PORT:8080}
@@ -56,11 +66,14 @@ tiza:
   gemini:
     api-key: ${GEMINI_API_KEY:}          # Google AI Studio
     model: ${GEMINI_MODEL:gemini-2.5-flash}
+    base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com}   # solo se cambia para pruebas locales
   wompi:
     public-key: ${TIZA_WOMPI_PUBLIC_KEY:}            # pub_test_... / pub_prod_...
     integrity-secret: ${TIZA_WOMPI_INTEGRITY_SECRET:} # test_integrity_... / prod_integrity_...
     events-secret: ${TIZA_WOMPI_EVENTS_SECRET:}       # test_events_... / prod_events_...
     api-url: ${TIZA_WOMPI_API_URL:https://sandbox.wompi.co/v1}   # producción: https://production.wompi.co/v1
+  mail:
+    from: ${TIZA_MAIL_FROM:Tiza IA <no-reply@localhost>}   # remitente verificado en tu proveedor de correo
   admin:
     email: ${TIZA_ADMIN_EMAIL:admin@tiza.local}
     password: ${TIZA_ADMIN_PASSWORD:}

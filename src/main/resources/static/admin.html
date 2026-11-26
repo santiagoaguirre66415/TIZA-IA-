@@ -33,6 +33,40 @@
       </table>
     </div>
 
+    <h2 class="section-title">Base de conocimiento jurídica (RAG)</h2>
+    <p class="sub">Lo que el Plan Avanzado usa como respaldo al responder y al redactar documentos. Carga normativa real y revisada por un abogado: Tiza IA no inventa este contenido. Los fragmentos marcados como "Ejemplo orientativo" son de demostración.</p>
+
+    <div class="kb-forms">
+      <form id="kb-import" class="kb-form">
+        <h3>Importar un PDF o archivo de texto</h3>
+        <label for="kb-file">Archivo (PDF, .txt o .md · máx. 5 MB)</label>
+        <input id="kb-file" type="file" accept="application/pdf,text/plain,.md,.txt" required>
+        <label for="kb-title">Título</label>
+        <input id="kb-title" type="text" maxlength="150" placeholder="Ley 1620 de 2013" required>
+        <label for="kb-source">Fuente</label>
+        <input id="kb-source" type="text" maxlength="200" placeholder="Diario Oficial / sitio oficial">
+        <button class="btn" type="submit">Importar y trocear</button>
+      </form>
+      <form id="kb-add" class="kb-form">
+        <h3>Agregar un fragmento a mano</h3>
+        <label for="kb-add-title">Título</label>
+        <input id="kb-add-title" type="text" maxlength="200" required>
+        <label for="kb-add-source">Fuente</label>
+        <input id="kb-add-source" type="text" maxlength="200">
+        <label for="kb-add-content">Contenido</label>
+        <textarea id="kb-add-content" rows="4" maxlength="20000" required></textarea>
+        <button class="btn" type="submit">Agregar</button>
+      </form>
+    </div>
+    <p id="kb-msg" class="msg" role="status"></p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Título</th><th>Fuente</th><th>Caracteres</th><th>Activo</th><th></th></tr></thead>
+        <tbody id="kb"></tbody>
+      </table>
+    </div>
+
     <h2 class="section-title">Bitácora de seguridad</h2>
     <p class="sub">Últimos 100 eventos: accesos, bloqueos, cambios de rol o plan y pagos.</p>
     <div class="table-wrap">

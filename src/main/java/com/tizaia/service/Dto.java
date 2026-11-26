@@ -31,24 +31,45 @@ public final class Dto {
 
     public record UserView(Long id, String name, String institution, String email, Role role,
                            String plan, String planLabel, boolean planActive, Instant planExpiresAt,
-                           int quota, int used) {}
+                           int quota, int used, boolean emailVerified) {}
+
+    public record ForgotRequest(@NotBlank(message = "El correo es obligatorio") @Size(max = 160) String email) {}
+
+    public record ResetRequest(@NotBlank @Size(max = 200) String token,
+                               @NotBlank(message = "Escribe la contraseña nueva") @Size(max = 200) String newPassword) {}
+
+    public record TokenRequest(@NotBlank @Size(max = 200) String token) {}
 
     public record AdminUserView(Long id, String name, String institution, String email, Role role,
                                 String plan, boolean planActive, Instant planExpiresAt, Instant createdAt,
                                 boolean enabled) {}
 
     public record AskRequest(Long conversationId,
-                             @NotBlank(message = "Escribe tu consulta") @Size(max = 8000, message = "La consulta es demasiado larga (máx. 8000 caracteres)") String prompt) {}
+                             @NotBlank(message = "Escribe tu consulta") @Size(max = 8000, message = "La consulta es demasiado larga (máx. 8000 caracteres)") String prompt,
+                             @Size(max = 3, message = "Puedes adjuntar hasta 3 archivos por consulta") List<Long> attachmentIds) {}
+
+    public record AttachmentView(Long id, String name, String mime, long size) {}
+
+    public record KnowledgeView(Long id, String title, String source, boolean active, int length, Instant createdAt) {}
+
+    public record KnowledgeDetail(Long id, String title, String source, String keywords, String content, boolean active) {}
+
+    public record KnowledgeRequest(
+            @NotBlank(message = "El título es obligatorio") @Size(max = 200) String title,
+            @Size(max = 200) String source,
+            @NotBlank(message = "El contenido es obligatorio") @Size(max = 20000, message = "El contenido es demasiado largo (máx. 20.000 caracteres)") String content,
+            @Size(max = 500) String keywords,
+            boolean active) {}
 
     public record DocumentRequest(
             @NotBlank(message = "Indica el tipo de documento") @Size(max = 120) String tipo,
             @NotBlank(message = "Describe los hechos del caso") @Size(max = 8000) String hechos) {}
 
-    public record AskResponse(Long conversationId, String title, String answer) {}
+    public record AskResponse(Long conversationId, String title, String answer, Long messageId) {}
 
     public record ConversationSummary(Long id, String title, Instant updatedAt) {}
 
-    public record MessageView(String author, String text, Instant createdAt) {}
+    public record MessageView(Long id, String author, String text, Instant createdAt, List<AttachmentView> attachments) {}
 
     public record ConversationDetail(Long id, String title, List<MessageView> messages) {}
 

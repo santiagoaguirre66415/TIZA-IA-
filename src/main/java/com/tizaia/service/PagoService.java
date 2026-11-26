@@ -70,6 +70,9 @@ public class PagoService {
         Plan plan = planRepo.findById(planCode).filter(p -> p.isActive() && !p.isNone() && p.getPriceCop() > 0)
                 .orElseThrow(() -> new ApiException(400, "Plan inválido"));
         AppUser user = users.findById(userId).orElseThrow(() -> new ApiException(401, "Sesión inválida"));
+        if (!user.isEmailVerified()) {
+            throw new ApiException(403, "Verifica tu correo para contratar un plan. Te enviamos un enlace al registrarte.");
+        }
         String reference = "TIZA-" + UUID.randomUUID();
 
         if (!wompi.configured()) {

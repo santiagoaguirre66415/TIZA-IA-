@@ -58,6 +58,13 @@ public class AppUser {
 
     private Instant termsAcceptedAt;
 
+    /** true cuando el usuario confirmó que controla el correo (enlace de verificación o de recuperación). */
+    @Column(nullable = false)
+    private boolean emailVerified = false;
+
+    public boolean isEmailVerified() { return emailVerified; }
+    public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }
+
     public boolean isLocked() { return lockedUntil != null && lockedUntil.isAfter(Instant.now()); }
     public int getTokenVersion() { return tokenVersion; }
     public void bumpTokenVersion() { this.tokenVersion++; }

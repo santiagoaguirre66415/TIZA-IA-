@@ -32,13 +32,22 @@ public class CryptoService {
     }
 
     public String encrypt(long userId, String plaintext) {
+        return encryptBytes(userId, plaintext.getBytes(StandardCharsets.UTF_8));
+    }
+
+    public String decrypt(long userId, String token) {
+        return new String(decryptBytes(userId, token), StandardCharsets.UTF_8);
+    }
+
+    /** Cifra bytes (por ejemplo un archivo adjunto) con el mismo esquema y devuelve Base64(IV || cifrado+etiqueta). */
+    public String encryptBytes(long userId, byte[] data) {
         try {
             byte[] iv = new byte[IV_BYTES];
             random.nextBytes(iv);
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.ENCRYPT_MODE, userKey(userId), new GCMParameterSpec(TAG_BITS, iv));
             cipher.updateAAD(aad(userId));
-            byte[] ct = cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
+            byte[] ct = cipher.doFinal(data);
             byte[] out = new byte[iv.length + ct.length];
             System.arraycopy(iv, 0, out, 0, iv.length);
             System.arraycopy(ct, 0, out, iv.length, ct.length);
@@ -48,7 +57,7 @@ public class CryptoService {
         }
     }
 
-    public String decrypt(long userId, String token) {
+    public byte[] decryptBytes(long userId, String token) {
         try {
             byte[] all = Base64.getDecoder().decode(token);
             byte[] iv = Arrays.copyOfRange(all, 0, IV_BYTES);
@@ -56,12 +65,11 @@ public class CryptoService {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE, userKey(userId), new GCMParameterSpec(TAG_BITS, iv));
             cipher.updateAAD(aad(userId));
-            return new String(cipher.doFinal(ct), StandardCharsets.UTF_8);
+            return cipher.doFinal(ct);
         } catch (GeneralSecurityException | IllegalArgumentException e) {
             throw new ApiException(500, "No se pudo leer la información protegida");
         }
     }
-
     private SecretKeySpec userKey(long userId) throws GeneralSecurityException {
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(masterKey, "HmacSHA256"));

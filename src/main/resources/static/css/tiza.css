@@ -63,6 +63,11 @@ textarea { resize: vertical; min-height: 4.5rem; }
 .bar { height: 12px; border-radius: 999px; background: var(--linea); overflow: hidden; }
 .bar > span { display: block; height: 100%; width: 0; background: var(--verde); border-radius: 999px; transition: width .3s; }
 .bar.warn > span { background: var(--dorado); }
+.kb-forms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin: 1.25rem 0 .5rem; }
+.kb-form { background: var(--papel); border: 1.5px solid var(--linea); border-radius: var(--r-md); padding: 1.1rem 1.25rem 1.25rem; }
+.kb-form h3 { font-size: 1.05rem; }
+.kb-form .btn { margin-top: 1rem; }
+@media (max-width: 800px) { .kb-forms { grid-template-columns: 1fr; } }
 .section-title { font-size: 1.35rem; margin: 2.5rem 0 0; }
 tr.off td { color: var(--carbon-suave); text-decoration: line-through; }
 tr.off td:last-child { text-decoration: none; }
@@ -181,9 +186,27 @@ label.check input { width: 1.15rem; height: 1.15rem; margin: .15rem 0 0; flex: n
 /* Composer */
 .composer-wrap { padding: .5rem 1.5rem 1.1rem; }
 .composer, .composer-wrap .disclaimer { max-width: 820px; margin-left: auto; margin-right: auto; }
-.composer { display: flex; gap: .75rem; align-items: flex-end; background: var(--papel); border: 1.5px solid #cfc7a9; border-radius: var(--r-lg); padding: .6rem .6rem .6rem 1.1rem; box-shadow: var(--shadow); }
+.composer { display: flex; flex-direction: column; gap: .5rem; background: var(--papel); border: 1.5px solid #cfc7a9; border-radius: var(--r-lg); padding: .6rem .6rem .6rem .75rem; box-shadow: var(--shadow); }
+.composer-row { display: flex; gap: .6rem; align-items: flex-end; }
+.icon-btn { flex: none; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--carbon-suave); cursor: pointer; }
+.icon-btn:hover { background: rgba(15, 61, 46, .08); color: var(--carbon); }
+.chips-attach { list-style: none; margin: 0; padding: 0 .25rem; display: flex; flex-wrap: wrap; gap: .4rem; }
+.file-chip { display: inline-flex; align-items: center; gap: .4rem; max-width: 100%; font-size: .85rem; padding: .25rem .35rem .25rem .65rem; border-radius: 999px; background: #ece5cd; border: 1px solid var(--linea); color: var(--carbon); }
+.file-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 16rem; }
+.file-chip button { border: 0; background: transparent; cursor: pointer; color: var(--carbon-suave); width: 1.4rem; height: 1.4rem; border-radius: 50%; font-size: 1rem; line-height: 1; }
+.file-chip button:hover { background: rgba(0, 0, 0, .08); }
+.file-chip.sent { cursor: pointer; background: rgba(244, 238, 220, .16); border-color: rgba(244, 238, 220, .4); color: var(--marfil); padding: .25rem .7rem; }
+.row.user .bubble .attach-list { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .6rem; }
+@media (max-width: 600px) {
+  /* En pantallas angostas el botón queda solo con la flecha para dejar espacio al texto. */
+  .composer-row .btn { font-size: 0; gap: 0; padding: .7rem .85rem; }
+  .composer-row textarea { min-width: 0; }
+  .composer-wrap { padding: .5rem .75rem 1rem; }
+}
+.msg-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .9rem; padding-top: .7rem; border-top: 1px solid var(--linea); }
+.msg-actions .btn { padding: .3rem .7rem; font-size: .8rem; white-space: nowrap; flex: none; }
 .composer:focus-within { border-color: var(--verde); box-shadow: 0 0 0 3px rgba(17, 122, 94, .2), var(--shadow); }
-.composer textarea { border: 0; background: transparent; box-shadow: none !important; padding: .55rem 0; min-height: 2.9rem; max-height: 200px; resize: none; font-size: 1.05rem; }
+.composer textarea { overflow-y: hidden; border: 0; background: transparent; box-shadow: none !important; padding: .55rem 0; min-height: 2.9rem; max-height: 200px; resize: none; font-size: 1.05rem; }
 .composer .btn { padding: .7rem 1.2rem; }
 .disclaimer { font-size: .8rem; color: var(--carbon-suave); margin: .6rem auto 0; text-align: center; }
 

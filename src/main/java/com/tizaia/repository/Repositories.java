@@ -56,7 +56,10 @@ public final class Repositories {
         List<Payment> findTop20ByUserIdOrderByIdDesc(Long userId);
     }
 
-    public interface KnowledgeRepository extends JpaRepository<KnowledgeEntry, Long> {}
+    public interface KnowledgeRepository extends JpaRepository<KnowledgeEntry, Long> {
+        List<KnowledgeEntry> findByActiveTrue();
+        List<KnowledgeEntry> findAllByOrderByIdDesc();
+    }
 
     public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
         Optional<RefreshToken> findByTokenHash(String tokenHash);
@@ -71,6 +74,40 @@ public final class Repositories {
 
         @Modifying
         @Query("delete from RefreshToken t where t.expiresAt < :now")
+        int deleteExpired(Instant now);
+    }
+
+    public interface AttachmentRepository extends JpaRepository<Attachment, Long> {
+        Optional<Attachment> findByIdAndOwnerId(Long id, Long ownerId);
+        List<Attachment> findByMessageIdIn(java.util.Collection<Long> messageIds);
+        List<Attachment> findByOwnerIdAndMessageIdIsNull(Long ownerId);
+        long countByOwnerIdAndMessageIdIsNull(Long ownerId);
+
+        @Query("select coalesce(sum(a.sizeBytes), 0) from Attachment a where a.ownerId = :ownerId")
+        long totalBytes(Long ownerId);
+
+        @Modifying
+        @org.springframework.transaction.annotation.Transactional
+        @Query("delete from Attachment a where a.messageId in (select m.id from Message m where m.conversation.id = :conversationId)")
+        int deleteByConversation(Long conversationId);
+
+        @Modifying
+        @org.springframework.transaction.annotation.Transactional
+        @Query("delete from Attachment a where a.messageId is null and a.createdAt < :before")
+        int deleteOrphans(Instant before);
+    }
+
+    public interface EmailTokenRepository extends JpaRepository<EmailToken, Long> {
+        Optional<EmailToken> findByTokenHash(String tokenHash);
+
+        @Modifying
+        @org.springframework.transaction.annotation.Transactional
+        @Query("delete from EmailToken t where t.userId = :userId and t.purpose = :purpose and t.usedAt is null")
+        int deleteUnused(Long userId, EmailToken.Purpose purpose);
+
+        @Modifying
+        @org.springframework.transaction.annotation.Transactional
+        @Query("delete from EmailToken t where t.expiresAt < :now")
         int deleteExpired(Instant now);
     }
 

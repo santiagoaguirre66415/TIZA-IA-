@@ -38,7 +38,7 @@ class PostgresUpgradeTest {
 
         var result = Flyway.configure().dataSource(ds).locations("classpath:db/migration")
                 .baselineOnMigrate(true).baselineVersion("1").load().migrate();
-        assertThat(result.migrationsExecuted).isEqualTo(2); // V2 y V3 (V1 se adopta como línea base)
+        assertThat(result.migrationsExecuted).isEqualTo(5); // V2..V6 (V1 se adopta como línea base)
 
         try (Connection c = ds.getConnection(); Statement s = c.createStatement()) {
             ResultSet r = s.executeQuery("SELECT u.plan, u.period_used, u.token_version, u.enabled, p.label, p.monthly_quota "
@@ -48,6 +48,17 @@ class PostgresUpgradeTest {
             assertThat(r.getInt("period_used")).isZero();
             assertThat(r.getBoolean("enabled")).isTrue();
             assertThat(r.getInt("monthly_quota")).isEqualTo(100);
+
+            // Las cuentas que ya existían se consideran verificadas (V4) y las tablas nuevas existen (V4, V5, V6)
+            ResultSet v = s.executeQuery("SELECT email_verified FROM users WHERE email = 'viejo@demo.co'");
+            assertThat(v.next()).isTrue();
+            assertThat(v.getBoolean(1)).isTrue();
+            for (String table : new String[] {"email_tokens", "attachments", "knowledge_entries"}) {
+                ResultSet t = s.executeQuery("SELECT count(*) FROM " + table);
+                assertThat(t.next()).isTrue();
+            }
+            ResultSet k = s.executeQuery("SELECT source, active FROM knowledge_entries LIMIT 1");
+            assertThat(k.getMetaData().getColumnCount()).isEqualTo(2);
 
             ResultSet pay = s.executeQuery("SELECT reference, status FROM payments");
             assertThat(pay.next()).isTrue();

@@ -28,12 +28,13 @@ public class GeminiClient {
     private final String model;
 
     public GeminiClient(@Value("${tiza.gemini.api-key:}") String apiKey,
-                        @Value("${tiza.gemini.model:gemini-2.5-flash}") String model) {
+                        @Value("${tiza.gemini.model:gemini-2.5-flash}") String model,
+                        @Value("${tiza.gemini.base-url:https://generativelanguage.googleapis.com}") String baseUrl) {
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(10));
         factory.setReadTimeout(Duration.ofSeconds(90));
         this.http = RestClient.builder()
-                .baseUrl("https://generativelanguage.googleapis.com")
+                .baseUrl(baseUrl)
                 .requestFactory(factory)
                 .build();
         this.apiKey = apiKey;

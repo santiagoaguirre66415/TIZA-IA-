@@ -1,4 +1,4 @@
-import { api, restoreSession, logout, toast, fmtDate, fmtCop } from "/js/api.js";
+import { api, apiUpload, downloadFile, restoreSession, logout, toast, fmtDate, fmtCop, fmtSize } from "/js/api.js";
 
 const $ = (id) => document.getElementById(id);
 let me = null;
@@ -37,7 +37,38 @@ function md(text) {
 
 /* ---------- Render de mensajes ---------- */
 function clearThread() { $("thread").innerHTML = ""; }
-function addMessage(kind, text, extra = "") {
+/** Archivos adjuntos de un mensaje del usuario (se descargan con el token, por eso son botones). */
+function attachmentList(files) {
+  const box = document.createElement("div");
+  box.className = "attach-list";
+  for (const f of files) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "file-chip sent";
+    b.textContent = `${f.name} · ${fmtSize(f.size)}`;
+    b.title = "Descargar";
+    b.addEventListener("click", () => downloadFile(`/api/adjuntos/${f.id}`, f.name).catch((e) => toast(e.message)));
+    box.append(b);
+  }
+  return box;
+}
+
+/** Copiar y descargar (PDF / Word) una respuesta de la IA. */
+function messageActions(id, text) {
+  const box = document.createElement("div");
+  box.className = "msg-actions";
+  const mk = (label, fn) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn small outline"; b.textContent = label;
+    b.addEventListener("click", async () => { b.disabled = true; try { await fn(); } catch (e) { toast(e.message); } b.disabled = false; });
+    box.append(b);
+  };
+  mk("Copiar", async () => { await navigator.clipboard.writeText(text); toast("Copiado al portapapeles"); });
+  mk("Descargar PDF", () => downloadFile(`/api/mensajes/${id}/exportar?formato=pdf`, "tiza-ia.pdf"));
+  mk("Descargar Word", () => downloadFile(`/api/mensajes/${id}/exportar?formato=docx`, "tiza-ia.docx"));
+  return box;
+}
+
+function addMessage(kind, text, extra = "", meta = {}) {
   document.getElementById("hero")?.remove();
   const row = document.createElement("div");
   row.className = `row ${kind} ${extra}`.trim();
@@ -52,6 +83,8 @@ function addMessage(kind, text, extra = "") {
   else if (extra.includes("thinking")) bubble.innerHTML = 'Analizando tu consulta<span class="dots"></span>';
   else if (extra.includes("error")) bubble.textContent = text;
   else bubble.innerHTML = md(text);
+  if (kind === "user" && meta.attachments?.length) bubble.append(attachmentList(meta.attachments));
+  if (kind === "model" && meta.id && !extra) bubble.append(messageActions(meta.id, text));
   row.append(bubble);
   $("thread").append(row);
   $("messages").scrollTop = $("messages").scrollHeight;
@@ -115,6 +148,7 @@ function renderUser() {
   else if (left <= Math.ceil(me.quota * 0.1)) text = `Te quedan ${left} ${left === 1 ? "consulta" : "consultas"} en este periodo.`;
   $("banner-text").textContent = text;
   $("banner").hidden = !text;
+  $("verify-banner").hidden = me.emailVerified;
   $("link-admin").hidden = me.role !== "ADMIN";
 }
 
@@ -153,7 +187,7 @@ async function openConversation(id) {
     const conv = await api(`/api/conversaciones/${id}`);
     currentId = conv.id;
     clearThread();
-    conv.messages.forEach((m) => addMessage(m.author === "USER" ? "user" : "model", m.text));
+    conv.messages.forEach((m) => addMessage(m.author === "USER" ? "user" : "model", m.text, "", { id: m.id, attachments: m.attachments }));
     markCurrent();
   } catch (e) { toast(e.message); }
 }
@@ -163,11 +197,55 @@ function autosize() {
   const t = $("prompt");
   t.style.height = "auto";
   t.style.height = Math.min(t.scrollHeight, 200) + "px";
+  t.style.overflowY = t.scrollHeight > 200 ? "auto" : "hidden"; // sin barras hasta que el texto realmente las necesite
 }
 $("prompt").addEventListener("input", autosize);
 $("prompt").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); }
 });
+/* ---------- Adjuntos (PDF, PNG, JPG; máx. 5 MB, 3 por consulta) ---------- */
+const attached = []; // subidos y todavía sin enviar: { id, name, mime, size }
+const MAX_FILES = 3, MAX_BYTES = 5_000_000;
+
+function renderChips() {
+  const ul = $("chips");
+  ul.innerHTML = "";
+  ul.hidden = attached.length === 0;
+  for (const f of attached) {
+    const li = document.createElement("li");
+    li.className = "file-chip";
+    const name = document.createElement("span");
+    name.textContent = `${f.name} · ${fmtSize(f.size)}`;
+    const rm = document.createElement("button");
+    rm.type = "button"; rm.textContent = "×"; rm.setAttribute("aria-label", `Quitar ${f.name}`);
+    rm.addEventListener("click", async () => {
+      try { await api(`/api/adjuntos/${f.id}`, { method: "DELETE" }); } catch { /* ya no existe */ }
+      attached.splice(attached.indexOf(f), 1);
+      renderChips();
+    });
+    li.append(name, rm);
+    ul.append(li);
+  }
+}
+
+$("btn-attach").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", async () => {
+  const file = $("file").files[0];
+  $("file").value = "";
+  if (!file) return;
+  if (attached.length >= MAX_FILES) return toast(`Puedes adjuntar hasta ${MAX_FILES} archivos por consulta.`);
+  if (file.size > MAX_BYTES) return toast("El archivo supera el máximo de 5 MB.");
+  if (!me.planActive) return toast("Necesitas un plan activo para adjuntar archivos.");
+  const form = new FormData();
+  form.append("file", file);
+  $("btn-attach").disabled = true;
+  try {
+    attached.push(await apiUpload("/api/adjuntos", form));
+    renderChips();
+  } catch (e) { toast(e.message); }
+  $("btn-attach").disabled = false;
+});
+
 $("composer").addEventListener("submit", async (e) => {
   e.preventDefault();
   const text = $("prompt").value.trim();
@@ -175,12 +253,16 @@ $("composer").addEventListener("submit", async (e) => {
   $("prompt").value = "";
   autosize();
   $("send").disabled = true;
-  addMessage("user", text);
+  const files = attached.slice();
+  addMessage("user", text, "", { attachments: files });
   const pending = addMessage("model", "", "thinking");
   try {
-    const res = await api("/api/consultas", { method: "POST", body: { conversationId: currentId, prompt: text } });
+    const res = await api("/api/consultas", { method: "POST",
+      body: { conversationId: currentId, prompt: text, attachmentIds: files.map((f) => f.id) } });
     pending.remove();
-    addMessage("model", res.answer);
+    addMessage("model", res.answer, "", { id: res.messageId });
+    attached.length = 0;
+    renderChips();
     currentId = res.conversationId;
     me.used += 1;
     renderUser();
@@ -271,6 +353,15 @@ $("btn-history").addEventListener("click", () => toggleSidebar(!$("sidebar").cla
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") toggleSidebar(false); });
 $("sidebar").addEventListener("click", (e) => { if (e.target.closest("button.open, #btn-new")) toggleSidebar(false); });
 $("messages").addEventListener("click", () => toggleSidebar(false));
+
+$("btn-resend").addEventListener("click", async () => {
+  $("btn-resend").disabled = true;
+  try {
+    await api("/api/auth/resend-verification", { method: "POST" });
+    toast("Te enviamos un nuevo enlace. Revisa tu correo (y la carpeta de spam).");
+  } catch (e) { toast(e.message); }
+  setTimeout(() => ($("btn-resend").disabled = false), 15000);
+});
 
 /* ---------- Cambio de contraseña ---------- */
 $("btn-account").addEventListener("click", () => { $("pwd-msg").textContent = ""; $("pwd-form").reset(); $("pwd-dialog").showModal(); });

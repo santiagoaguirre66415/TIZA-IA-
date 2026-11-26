@@ -74,6 +74,37 @@ public final class Controllers {
             return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, build("", Duration.ZERO).toString()).build();
         }
 
+        /** Respuesta idéntica exista o no la cuenta. Límite por IP y por correo contra el envío masivo de correos. */
+        @PostMapping("/auth/forgot")
+        @ResponseStatus(HttpStatus.ACCEPTED)
+        public java.util.Map<String, String> forgot(@Valid @RequestBody ForgotRequest req, HttpServletRequest http) {
+            limiter.check("forgot-ip:" + ip(http), 5, Duration.ofMinutes(10));
+            limiter.check("forgot-mail:" + req.email().trim().toLowerCase(java.util.Locale.ROOT), 3, Duration.ofHours(1));
+            auth.forgotPassword(req.email(), ip(http));
+            return java.util.Map.of("message", "Si el correo está registrado, te enviamos un enlace para restablecer tu contraseña.");
+        }
+
+        @PostMapping("/auth/reset")
+        public java.util.Map<String, String> reset(@Valid @RequestBody ResetRequest req, HttpServletRequest http) {
+            limiter.check("reset:" + ip(http), 10, Duration.ofMinutes(10));
+            auth.resetPassword(req.token(), req.newPassword(), ip(http));
+            return java.util.Map.of("message", "Contraseña actualizada. Ya puedes ingresar.");
+        }
+
+        @PostMapping("/auth/verify")
+        public java.util.Map<String, String> verify(@Valid @RequestBody TokenRequest req, HttpServletRequest http) {
+            limiter.check("verify:" + ip(http), 10, Duration.ofMinutes(10));
+            auth.verifyEmail(req.token(), ip(http));
+            return java.util.Map.of("message", "Correo verificado.");
+        }
+
+        @PostMapping("/auth/resend-verification")
+        @ResponseStatus(HttpStatus.ACCEPTED)
+        public void resendVerification(@AuthenticationPrincipal AuthUser user) {
+            limiter.check("resend:" + user.id(), 3, Duration.ofHours(1));
+            auth.resendVerification(user.id());
+        }
+
         @PostMapping("/auth/password")
         public ResponseEntity<AuthResponse> changePassword(@AuthenticationPrincipal AuthUser user,
                                                           @Valid @RequestBody ChangePasswordRequest req, HttpServletRequest http) {
@@ -112,8 +143,11 @@ public final class Controllers {
         private final ConsultaService consultas;
         private final DocumentoService documentos;
         private final RateLimiter limiter;
+        private final AttachmentService attachments;
 
-        public ConsultaController(ConsultaService consultas, DocumentoService documentos, RateLimiter limiter) {
+        public ConsultaController(ConsultaService consultas, DocumentoService documentos, RateLimiter limiter,
+                                  AttachmentService attachments) {
+            this.attachments = attachments;
             this.consultas = consultas;
             this.documentos = documentos;
             this.limiter = limiter;
@@ -122,8 +156,47 @@ public final class Controllers {
         @PostMapping("/consultas")
         public AskResponse ask(@AuthenticationPrincipal AuthUser user, @Valid @RequestBody AskRequest req) {
             limiter.check("ask:" + user.id(), 20, Duration.ofMinutes(1));
-            return consultas.ask(user.id(), req.conversationId(), req.prompt());
+            return consultas.ask(user.id(), req.conversationId(), req.prompt(), req.attachmentIds());
         }
+
+        @PostMapping(value = "/adjuntos", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+        @ResponseStatus(HttpStatus.CREATED)
+        public AttachmentView subir(@AuthenticationPrincipal AuthUser user,
+                                    @RequestParam("file") org.springframework.web.multipart.MultipartFile file) throws java.io.IOException {
+            limiter.check("upload:" + user.id(), 10, Duration.ofMinutes(1));
+            return attachments.upload(user.id(), file.getBytes(), file.getOriginalFilename());
+        }
+
+        /** Descarga SIEMPRE como archivo (nunca "inline"), con el tipo real y sin que el navegador adivine otro. */
+        @GetMapping("/adjuntos/{id}")
+        public ResponseEntity<byte[]> bajar(@AuthenticationPrincipal AuthUser user, @PathVariable Long id) {
+            AttachmentService.Content c = attachments.download(user.id(), id);
+            return ResponseEntity.ok()
+                    .contentType(org.springframework.http.MediaType.parseMediaType(c.mime()))
+                    .header(HttpHeaders.CONTENT_DISPOSITION, org.springframework.http.ContentDisposition.attachment()
+                            .filename(c.name(), java.nio.charset.StandardCharsets.UTF_8).build().toString())
+                    .header("X-Content-Type-Options", "nosniff")
+                    .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                    .body(c.bytes());
+        }
+
+        @GetMapping("/mensajes/{id}/exportar")
+        public ResponseEntity<byte[]> exportar(@AuthenticationPrincipal AuthUser user, @PathVariable Long id,
+                                               @RequestParam("formato") String formato) {
+            limiter.check("export:" + user.id(), 20, Duration.ofMinutes(1));
+            ConsultaService.ExportFile f = consultas.export(user.id(), id, formato);
+            return ResponseEntity.ok()
+                    .contentType(org.springframework.http.MediaType.parseMediaType(f.mime()))
+                    .header(HttpHeaders.CONTENT_DISPOSITION, org.springframework.http.ContentDisposition.attachment()
+                            .filename(f.filename(), java.nio.charset.StandardCharsets.UTF_8).build().toString())
+                    .header("X-Content-Type-Options", "nosniff")
+                    .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                    .body(f.bytes());
+        }
+
+        @DeleteMapping("/adjuntos/{id}")
+        @ResponseStatus(HttpStatus.NO_CONTENT)
+        public void quitar(@AuthenticationPrincipal AuthUser user, @PathVariable Long id) { attachments.delete(user.id(), id); }
 
         @PostMapping("/documentos")
         public AskResponse documento(@AuthenticationPrincipal AuthUser user, @Valid @RequestBody DocumentRequest req) {
@@ -188,8 +261,12 @@ public final class Controllers {
     @RequestMapping("/api/admin")
     public static class AdminController {
         private final AdminService admin;
+        private final KnowledgeService knowledge;
 
-        public AdminController(AdminService admin) { this.admin = admin; }
+        public AdminController(AdminService admin, KnowledgeService knowledge) {
+            this.admin = admin;
+            this.knowledge = knowledge;
+        }
 
         @GetMapping("/usuarios")
         public List<AdminUserView> usuarios() { return admin.listUsers(); }
@@ -210,6 +287,44 @@ public final class Controllers {
         public AdminUserView estado(@AuthenticationPrincipal AuthUser actor, @PathVariable Long id,
                                     @Valid @RequestBody SetEnabledRequest req, HttpServletRequest http) {
             return admin.setEnabled(actor.id(), id, req.enabled(), ip(http));
+        }
+
+        @GetMapping("/conocimiento")
+        public List<KnowledgeView> conocimiento() { return knowledge.list(); }
+
+        @GetMapping("/conocimiento/{id}")
+        public KnowledgeDetail conocimientoDetalle(@PathVariable Long id) { return knowledge.get(id); }
+
+        @PostMapping("/conocimiento")
+        @ResponseStatus(HttpStatus.CREATED)
+        public KnowledgeDetail conocimientoNuevo(@AuthenticationPrincipal AuthUser actor,
+                                                 @Valid @RequestBody KnowledgeRequest req, HttpServletRequest http) {
+            return knowledge.create(actor.id(), req, ip(http));
+        }
+
+        @PutMapping("/conocimiento/{id}")
+        public KnowledgeDetail conocimientoEditar(@AuthenticationPrincipal AuthUser actor, @PathVariable Long id,
+                                                  @Valid @RequestBody KnowledgeRequest req, HttpServletRequest http) {
+            return knowledge.update(actor.id(), id, req, ip(http));
+        }
+
+        @DeleteMapping("/conocimiento/{id}")
+        @ResponseStatus(HttpStatus.NO_CONTENT)
+        public void conocimientoBorrar(@AuthenticationPrincipal AuthUser actor, @PathVariable Long id, HttpServletRequest http) {
+            knowledge.delete(actor.id(), id, ip(http));
+        }
+
+        /** Importa un PDF o texto y lo trocea en fragmentos de la base de conocimiento. */
+        @PostMapping(value = "/conocimiento/importar", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+        public java.util.Map<String, Integer> conocimientoImportar(
+                @AuthenticationPrincipal AuthUser actor,
+                @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
+                @RequestParam("title") String title,
+                @RequestParam(value = "source", required = false) String source,
+                HttpServletRequest http) throws java.io.IOException {
+            if (title == null || title.isBlank() || title.length() > 150) throw new ApiException(400, "Indica un título (máx. 150 caracteres)");
+            int n = knowledge.importFile(actor.id(), file.getBytes(), title, source, ip(http));
+            return java.util.Map.of("created", n);
         }
 
         @GetMapping("/planes")

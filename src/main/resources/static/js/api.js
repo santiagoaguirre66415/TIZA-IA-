@@ -30,25 +30,59 @@ export async function logout() {
   location.href = "/";
 }
 
-export async function api(path, { method = "GET", body, retry = true } = {}) {
-  const headers = { "Content-Type": "application/json" };
+/** fetch con el token; si venció, lo renueva en silencio y repite la petición una vez. */
+async function authed(path, init = {}, retry = true) {
+  const headers = { ...(init.headers || {}) };
   if (accessToken) headers.Authorization = "Bearer " + accessToken;
-
-  const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
-  const data = res.status === 204 ? null : await res.json().catch(() => null);
-
-  // Access token vencido: se renueva en silencio y se repite la petición una vez.
+  const res = await fetch(path, { ...init, headers });
   if (res.status === 401 && accessToken && retry && !path.startsWith("/api/auth/")) {
-    if (await restoreSession()) return api(path, { method, body, retry: false });
+    if (await restoreSession()) return authed(path, init, false);
     location.href = "/acceso.html";
     throw new Error("Tu sesión expiró. Ingresa de nuevo.");
   }
+  return res;
+}
+
+async function parse(res) {
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     const err = new Error((data && data.error) || "Error " + res.status);
     err.status = res.status;
     throw err;
   }
   return data;
+}
+
+export async function api(path, { method = "GET", body } = {}) {
+  const res = await authed(path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return parse(res);
+}
+
+/** Subida multipart (el navegador pone el Content-Type con su boundary). */
+export async function apiUpload(path, formData) {
+  return parse(await authed(path, { method: "POST", body: formData }));
+}
+
+/** Descarga un archivo protegido (necesita el token, por eso no es un simple enlace). */
+export async function downloadFile(path, fallbackName = "archivo") {
+  const res = await authed(path);
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new Error((data && data.error) || "No se pudo descargar el archivo");
+  }
+  const cd = res.headers.get("Content-Disposition") || "";
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(cd);
+  const plain = /filename="?([^";]+)"?/i.exec(cd);
+  const name = star ? decodeURIComponent(star[1]) : plain ? plain[1] : fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 export function toast(text) {
@@ -63,3 +97,4 @@ export function toast(text) {
 export const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString("es-CO") : "—");
 export const fmtDateTime = (iso) => (iso ? new Date(iso).toLocaleString("es-CO") : "—");
 export const fmtCop = (n) => new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(n);
+export const fmtSize = (b) => (b < 1024 * 1024 ? Math.max(1, Math.round(b / 1024)) + " KB" : (b / 1024 / 1024).toFixed(1) + " MB");

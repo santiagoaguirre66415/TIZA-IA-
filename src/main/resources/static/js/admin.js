@@ -1,4 +1,4 @@
-import { api, restoreSession, toast, fmtDate, fmtDateTime } from "/js/api.js";
+import { api, apiUpload, restoreSession, toast, fmtDate, fmtDateTime } from "/js/api.js";
 
 const tbody = document.getElementById("users");
 const auditBody = document.getElementById("audit");
@@ -61,6 +61,61 @@ function row(u, myId) {
 }
 
 const plansBody = document.getElementById("plans");
+const kbBody = document.getElementById("kb");
+const kbMsg = document.getElementById("kb-msg");
+
+function kbRow(k) {
+  const tr = document.createElement("tr");
+  const active = document.createElement("input");
+  active.type = "checkbox"; active.checked = k.active; active.style.width = "auto";
+  active.setAttribute("aria-label", `Activo: ${k.title}`);
+  active.addEventListener("change", async () => {
+    try {
+      const full = await api(`/api/admin/conocimiento/${k.id}`);
+      await api(`/api/admin/conocimiento/${k.id}`, { method: "PUT", body: { ...full, active: active.checked } });
+      toast(active.checked ? "Fragmento activado" : "Fragmento desactivado");
+    } catch (e) { toast(e.message); active.checked = !active.checked; }
+  });
+  const del = document.createElement("button");
+  del.className = "btn small outline"; del.type = "button"; del.textContent = "Eliminar";
+  del.addEventListener("click", async () => {
+    if (!confirm(`¿Eliminar "${k.title}" de la base de conocimiento?`)) return;
+    try { await api(`/api/admin/conocimiento/${k.id}`, { method: "DELETE" }); load(); } catch (e) { toast(e.message); }
+  });
+  tr.append(cell(k.title), cell(k.source || "—"), cell(String(k.length)), cell(active), cell(del));
+  return tr;
+}
+
+document.getElementById("kb-import").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector("button");
+  btn.disabled = true;
+  kbMsg.className = "msg"; kbMsg.textContent = "Importando…";
+  const form = new FormData();
+  form.append("file", document.getElementById("kb-file").files[0]);
+  form.append("title", document.getElementById("kb-title").value);
+  form.append("source", document.getElementById("kb-source").value);
+  try {
+    const res = await apiUpload("/api/admin/conocimiento/importar", form);
+    kbMsg.className = "msg ok"; kbMsg.textContent = `Listo: se crearon ${res.created} fragmento(s).`;
+    e.target.reset();
+    load();
+  } catch (err) { kbMsg.className = "msg error"; kbMsg.textContent = err.message; }
+  btn.disabled = false;
+});
+
+document.getElementById("kb-add").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  kbMsg.className = "msg"; kbMsg.textContent = "";
+  try {
+    await api("/api/admin/conocimiento", { method: "POST", body: {
+      title: document.getElementById("kb-add-title").value, source: document.getElementById("kb-add-source").value,
+      content: document.getElementById("kb-add-content").value, keywords: "", active: true } });
+    kbMsg.className = "msg ok"; kbMsg.textContent = "Fragmento agregado.";
+    e.target.reset();
+    load();
+  } catch (err) { kbMsg.className = "msg error"; kbMsg.textContent = err.message; }
+});
 
 function planRow(p) {
   const tr = document.createElement("tr");
@@ -94,7 +149,10 @@ function planRow(p) {
 
 async function load() {
   const me = await api("/api/me");
-  const [users, events, plans] = await Promise.all([api("/api/admin/usuarios"), api("/api/admin/auditoria"), api("/api/admin/planes")]);
+  const [users, events, plans, kb] = await Promise.all([api("/api/admin/usuarios"), api("/api/admin/auditoria"),
+    api("/api/admin/planes"), api("/api/admin/conocimiento")]);
+  kbBody.innerHTML = "";
+  kb.forEach((k) => kbBody.append(kbRow(k)));
   plansBody.innerHTML = "";
   plans.forEach((p) => plansBody.append(planRow(p)));
   tbody.innerHTML = "";

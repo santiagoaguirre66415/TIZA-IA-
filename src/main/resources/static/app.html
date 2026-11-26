@@ -46,17 +46,29 @@
         <button id="banner-plans" class="btn small" type="button">Ver planes</button>
       </div>
 
+      <div id="verify-banner" class="banner" hidden>
+        <span>Verifica tu correo para poder contratar un plan. Te enviamos un enlace al registrarte.</span>
+        <button id="btn-resend" class="btn small outline" type="button">Reenviar correo</button>
+      </div>
+
       <div id="messages" aria-live="polite"><div class="thread" id="thread"></div></div>
 
       <div class="composer-wrap">
         <form id="composer" class="composer">
-          <label for="prompt" class="sr-only">Tu consulta</label>
-          <textarea id="prompt" rows="1" maxlength="8000" placeholder="Escribe tu consulta jurídica…" required></textarea>
-          <button id="send" class="btn" type="submit">
-            Enviar <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          </button>
+          <ul id="chips" class="chips-attach" aria-label="Archivos adjuntos" hidden></ul>
+          <div class="composer-row">
+            <input id="file" type="file" accept="application/pdf,image/png,image/jpeg" hidden>
+            <button id="btn-attach" class="icon-btn" type="button" aria-label="Adjuntar un PDF o una imagen" title="Adjuntar PDF o imagen (máx. 5 MB)">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg>
+            </button>
+            <label for="prompt" class="sr-only">Tu consulta</label>
+            <textarea id="prompt" rows="1" maxlength="8000" placeholder="Escribe tu consulta…" required></textarea>
+            <button id="send" class="btn" type="submit" aria-label="Enviar consulta">
+              Enviar <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+          </div>
         </form>
-        <p class="disclaimer">Orientación general: no reemplaza la asesoría de un abogado. Correos y números largos se enmascaran antes de enviarse a la IA.</p>
+        <p class="disclaimer">Orientación general: no reemplaza la asesoría de un abogado. Correos y números largos se enmascaran antes de enviarse a la IA. Adjuntos: PDF o imagen, máx. 5 MB, guardados cifrados; el texto de un PDF se envía a la IA y las imágenes solo se guardan.</p>
       </div>
     </main>
   </div>

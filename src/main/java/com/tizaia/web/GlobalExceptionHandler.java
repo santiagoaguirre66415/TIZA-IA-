@@ -43,6 +43,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     ResponseEntity<?> other(Exception e, jakarta.servlet.http.HttpServletRequest req) {
         // Errores de HTTP de Spring (404 de ruta, 405, 415...) conservan su código en vez de volverse 500.
+        if (e instanceof org.springframework.web.multipart.MaxUploadSizeExceededException) {
+            return ResponseEntity.status(413).body(Map.of("error", "El archivo supera el máximo de 5 MB"));
+        }
         if (e instanceof org.springframework.web.ErrorResponse er && er.getStatusCode().is4xxClientError()) {
             // Una página web inexistente muestra la página 404 de la marca; la API responde JSON.
             if (er.getStatusCode().value() == 404 && !req.getRequestURI().startsWith("/api/")) {

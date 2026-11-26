@@ -41,9 +41,16 @@ public class ConsultaService {
     private final CryptoService crypto;
     private final GeminiClient gemini;
     private final TransactionTemplate tx;
+    private final AttachmentService attachments;
+    private final KnowledgeService knowledge;
+    private final DocumentExporter exporter;
 
     public ConsultaService(UserRepository users, ConversationRepository conversations, MessageRepository messages,
-                           CryptoService crypto, GeminiClient gemini, PlatformTransactionManager tm) {
+                           CryptoService crypto, GeminiClient gemini, PlatformTransactionManager tm,
+                           AttachmentService attachments, KnowledgeService knowledge, DocumentExporter exporter) {
+        this.exporter = exporter;
+        this.knowledge = knowledge;
+        this.attachments = attachments;
         this.users = users;
         this.conversations = conversations;
         this.messages = messages;
@@ -52,16 +59,26 @@ public class ConsultaService {
         this.tx = new TransactionTemplate(tm);
     }
 
-    public AskResponse ask(Long userId, Long conversationId, String prompt) {
-        return askWith(userId, conversationId, prompt, prompt, SYSTEM_PROMPT, titleFrom(prompt));
+    public AskResponse ask(Long userId, Long conversationId, String prompt, List<Long> attachmentIds) {
+        AppUser user = requireActivePlan(userId);
+        // El texto de los PDF adjuntos viaja a la IA junto con la pregunta; lo guardado (y visible) es solo la pregunta.
+        AttachmentService.Prepared prep = attachments.prepare(userId, attachmentIds);
+        // El Plan Avanzado consulta además la base de conocimiento jurídica (RAG).
+        String rag = user.getPlan().isRag() ? knowledge.contextFor(prompt, 3) : "";
+        return askWith(userId, conversationId, prompt, prompt + prep.context() + rag, SYSTEM_PROMPT, titleFrom(prompt), prep.ids());
+    }
+
+    AskResponse askWith(Long userId, Long conversationId, String storedPrompt, String effectivePrompt,
+                        String system, String newTitle) {
+        return askWith(userId, conversationId, storedPrompt, effectivePrompt, system, newTitle, List.of());
     }
 
     /**
      * @param storedPrompt    lo que se guarda (cifrado) y ve el usuario en su historial
-     * @param effectivePrompt lo que realmente se envía a la IA (puede incluir contexto RAG)
+     * @param effectivePrompt lo que realmente se envía a la IA (puede incluir contexto RAG o texto de adjuntos)
      */
     AskResponse askWith(Long userId, Long conversationId, String storedPrompt, String effectivePrompt,
-                        String system, String newTitle) {
+                        String system, String newTitle, List<Long> attachmentIds) {
         AppUser user = requireActivePlan(userId);
 
         // Se reserva 1 consulta del cupo antes de llamar a la IA (atómico: peticiones simultáneas no lo superan).
@@ -71,7 +88,7 @@ public class ConsultaService {
                     + "Renueva tu plan para seguir consultando.");
         }
         try {
-            return answer(user, userId, conversationId, storedPrompt, effectivePrompt, system, newTitle);
+            return answer(user, userId, conversationId, storedPrompt, effectivePrompt, system, newTitle, attachmentIds);
         } catch (RuntimeException e) {
             users.refundQuery(userId); // si la consulta no se pudo atender, no se descuenta del cupo
             throw e;
@@ -79,7 +96,7 @@ public class ConsultaService {
     }
 
     private AskResponse answer(AppUser user, Long userId, Long conversationId, String storedPrompt,
-                               String effectivePrompt, String system, String newTitle) {
+                               String effectivePrompt, String system, String newTitle, List<Long> attachmentIds) {
         List<Turn> turns = new ArrayList<>();
         if (conversationId != null) {
             Conversation conv = conversations.findByIdAndOwnerId(conversationId, userId)
@@ -100,11 +117,12 @@ public class ConsultaService {
             Conversation conv = conversationId == null
                     ? conversations.save(new Conversation(user, crypto.encrypt(userId, newTitle)))
                     : conversations.findByIdAndOwnerId(conversationId, userId).orElseThrow();
-            messages.save(new Message(conv, Author.USER, crypto.encrypt(userId, storedPrompt)));
-            messages.save(new Message(conv, Author.MODEL, crypto.encrypt(userId, answer)));
+            Message sent = messages.save(new Message(conv, Author.USER, crypto.encrypt(userId, storedPrompt)));
+            attachments.link(userId, attachmentIds, sent.getId());
+            Message reply = messages.save(new Message(conv, Author.MODEL, crypto.encrypt(userId, answer)));
             conv.touch();
             conversations.save(conv);
-            return new AskResponse(conv.getId(), crypto.decrypt(userId, conv.getTitleEnc()), answer);
+            return new AskResponse(conv.getId(), crypto.decrypt(userId, conv.getTitleEnc()), answer, reply.getId());
         });
     }
 
@@ -119,16 +137,42 @@ public class ConsultaService {
     public ConversationDetail detail(Long userId, Long id) {
         Conversation c = conversations.findByIdAndOwnerId(id, userId)
                 .orElseThrow(() -> new ApiException(404, "Conversación no encontrada"));
-        var msgs = messages.findByConversationIdOrderByCreatedAtAscIdAsc(c.getId()).stream()
-                .map(m -> new MessageView(m.getAuthor().name(), crypto.decrypt(userId, m.getContentEnc()), m.getCreatedAt()))
+        List<Message> list = messages.findByConversationIdOrderByCreatedAtAscIdAsc(c.getId());
+        var files = attachments.viewsByMessage(userId, list.stream().map(Message::getId).toList());
+        var msgs = list.stream()
+                .map(m -> new MessageView(m.getId(), m.getAuthor().name(), crypto.decrypt(userId, m.getContentEnc()),
+                        m.getCreatedAt(), files.getOrDefault(m.getId(), List.of())))
                 .toList();
         return new ConversationDetail(c.getId(), crypto.decrypt(userId, c.getTitleEnc()), msgs);
+    }
+
+    public record ExportFile(String filename, String mime, byte[] bytes) {}
+
+    /** Exporta una respuesta de la IA (solo del dueño de la conversación) a PDF o Word. */
+    @Transactional(readOnly = true)
+    public ExportFile export(Long userId, Long messageId, String format) {
+        Message m = messages.findById(messageId).orElseThrow(() -> new ApiException(404, "Mensaje no encontrado"));
+        Conversation c = m.getConversation();
+        if (!c.getOwner().getId().equals(userId)) throw new ApiException(404, "Mensaje no encontrado"); // no revelar que existe
+        if (m.getAuthor() != Author.MODEL) throw new ApiException(400, "Solo se pueden exportar las respuestas de Tiza IA");
+        String title = crypto.decrypt(userId, c.getTitleEnc());
+        String text = crypto.decrypt(userId, m.getContentEnc());
+        String base = title.replaceAll("[^\\p{L}\\p{N} _-]", "").strip().replaceAll("\\s+", "-");
+        if (base.isEmpty()) base = "documento";
+        if (base.length() > 60) base = base.substring(0, 60);
+        return switch (format == null ? "" : format.toLowerCase()) {
+            case "pdf" -> new ExportFile(base + ".pdf", "application/pdf", exporter.pdf(title, text));
+            case "docx" -> new ExportFile(base + ".docx",
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document", exporter.docx(title, text));
+            default -> throw new ApiException(400, "Formato no válido (usa pdf o docx)");
+        };
     }
 
     @Transactional
     public void delete(Long userId, Long id) {
         Conversation c = conversations.findByIdAndOwnerId(id, userId)
                 .orElseThrow(() -> new ApiException(404, "Conversación no encontrada"));
+        attachments.deleteForConversation(c.getId()); // primero los adjuntos (clave foránea a los mensajes)
         messages.deleteByConversationId(c.getId());
         conversations.delete(c);
     }

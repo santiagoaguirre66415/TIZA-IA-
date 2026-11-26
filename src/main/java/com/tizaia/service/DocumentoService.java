@@ -2,13 +2,9 @@ package com.tizaia.service;
 
 import com.tizaia.model.AppUser;
 import com.tizaia.model.KnowledgeEntry;
-import com.tizaia.repository.Repositories.KnowledgeRepository;
 import com.tizaia.service.Dto.*;
 import com.tizaia.web.ApiException;
-import java.text.Normalizer;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import org.springframework.stereotype.Service;
 
 /** Generación de documentos jurídicos con RAG sobre la base de conocimiento anonimizada (RF-05). */
@@ -21,9 +17,9 @@ public class DocumentoService {
             """;
 
     private final ConsultaService consultas;
-    private final KnowledgeRepository knowledge;
+    private final KnowledgeService knowledge;
 
-    public DocumentoService(ConsultaService consultas, KnowledgeRepository knowledge) {
+    public DocumentoService(ConsultaService consultas, KnowledgeService knowledge) {
         this.consultas = consultas;
         this.knowledge = knowledge;
     }
@@ -34,12 +30,13 @@ public class DocumentoService {
             throw new ApiException(403, "La generación de documentos está incluida en el Plan Avanzado.");
         }
         String tipo = req.tipo().strip();
-        List<KnowledgeEntry> fragments = retrieve(tipo + " " + req.hechos());
+        List<KnowledgeEntry> fragments = knowledge.search(tipo + " " + req.hechos(), 4);
 
         StringBuilder ctx = new StringBuilder();
         for (int i = 0; i < fragments.size(); i++) {
             KnowledgeEntry k = fragments.get(i);
-            ctx.append("[").append(i + 1).append("] ").append(k.getTitle()).append(": ").append(k.getContent()).append("\n");
+            ctx.append("[").append(i + 1).append("] ").append(k.getTitle())
+                    .append(k.getSource() == null ? "" : " (" + k.getSource() + ")").append(": ").append(k.getContent()).append("\n");
         }
         String effective = "Redacta el siguiente documento jurídico: " + tipo + ".\n\n"
                 + "Hechos del caso (anonimizados):\n" + req.hechos() + "\n\n"
@@ -50,31 +47,4 @@ public class DocumentoService {
         String stored = "Documento solicitado: " + tipo + "\n\nHechos: " + req.hechos();
         return consultas.askWith(userId, null, stored, effective, SYSTEM, ConsultaService.titleFrom("Documento: " + tipo));
     }
-
-    /** Recuperación por palabras clave: los fragmentos con más coincidencias, máximo 4. */
-    List<KnowledgeEntry> retrieve(String text) {
-        String haystack = normalize(text);
-        return knowledge.findAll().stream()
-                .map(k -> new Scored(k, score(k, haystack)))
-                .filter(s -> s.score > 0)
-                .sorted(Comparator.comparingInt((Scored s) -> s.score).reversed())
-                .limit(4)
-                .map(s -> s.entry)
-                .toList();
-    }
-
-    private static int score(KnowledgeEntry k, String haystack) {
-        int hits = 0;
-        for (String kw : k.getKeywords().split(",")) {
-            String w = kw.strip();
-            if (!w.isEmpty() && haystack.contains(w)) hits++;
-        }
-        return hits;
-    }
-
-    private static String normalize(String s) {
-        return Normalizer.normalize(s.toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", "");
-    }
-
-    private record Scored(KnowledgeEntry entry, int score) {}
 }

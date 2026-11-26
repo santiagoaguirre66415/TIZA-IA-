@@ -33,6 +33,7 @@ y `TIZA_ENC_KEY`.
 | `TIZA_ENC_KEY` | Clave maestra de cifrado, Base64 de 32 bytes. **Respaldala**: sin ella no se pueden leer los datos |
 | `TIZA_WOMPI_PUBLIC_KEY`, `TIZA_WOMPI_INTEGRITY_SECRET`, `TIZA_WOMPI_EVENTS_SECRET` | Llaves de Wompi; vacias = pasarela **simulada** (solo localhost) |
 | `TIZA_WOMPI_API_URL` | `https://sandbox.wompi.co/v1` (pruebas) o `https://production.wompi.co/v1` |
+| `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `TIZA_MAIL_FROM` | Correo SMTP (obligatorio en produccion). Sin host, en desarrollo los correos se escriben en el log |
 | `TIZA_PUBLIC_URL` | URL publica (redireccion de Wompi y cookie `Secure` si es https) |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | Base de datos (por defecto H2 en `./data`; produccion: PostgreSQL) |
 | `PORT` | Puerto (Railway lo inyecta) |
@@ -83,14 +84,14 @@ static/ (HTML+CSS+JS)  ──fetch JSON──►  web/Controllers  ──►  se
 | RF-01, RF-02 | `app.html` + `POST /api/consultas` → `ConsultaService` → `GeminiClient` |
 | RF-03 | Cada conversación guarda sus mensajes y se reenvían (últimos 20) como contexto |
 | RF-04 | `GET /api/conversaciones`, `GET /api/conversaciones/{id}`, `DELETE` |
-| RF-05 | `POST /api/documentos` (solo Plan Avanzado) con RAG por palabras clave sobre `KnowledgeEntry` |
+| RF-05 | `KnowledgeService`: busqueda BM25 sobre la base de conocimiento (sin palabras clave manuales), gestionable desde `/admin.html` (alta, edicion, baja, importar PDF o texto troceado). El Plan Avanzado la usa en consultas y en `POST /api/documentos`; las respuestas se exportan a PDF y Word (`GET /api/mensajes/{id}/exportar`). En produccion la base empieza vacia: el contenido juridico lo carga y revisa el administrador |
 | RF-06, RF-07 | `POST /api/auth/register` y `/login` (nombre, institución, correo, contraseña) |
 | RF-08 | Roles `USER`/`ADMIN` + plan; `/api/admin/**` solo ADMIN; documentos solo Avanzado |
 | RF-09 | Access JWT HS256 de 15 min en memoria + refresh token rotativo en cookie HttpOnly/SameSite=Strict (14 dias, hash en BD, deteccion de reutilizacion) |
 | RF-10, RF-11 | `css/tiza.css` (verde bosque, botones verdes con texto blanco, logo) conservando consulta central, envio e historial |
 | RF-12 | Plan Basico $20.000 (100 consultas/mes) y Avanzado $100.000 (400/mes) COP. Los planes viven en la tabla `plans` y se editan desde `/admin.html`; el cupo se reserva de forma atomica y se reinicia con cada pago; `/cuenta.html` muestra suscripcion, uso y pagos |
 | RF-13 | Wompi: checkout con firma de integridad, webhook con checksum y consulta directa a la API (`WompiClient`, `PagoService`) |
-| RF-14, RF-15 | `CryptoService`: AES-256-GCM, clave derivada por usuario, IV aleatorio; se descifra solo para el dueño |
+| RF-14, RF-15 | `CryptoService`: AES-256-GCM, clave derivada por usuario, IV aleatorio; se descifra solo para el dueño. Aplica a consultas **y a adjuntos** (PDF, PNG, JPG de hasta 5 MB: nombre y contenido cifrados, tipo decidido por los bytes, descarga solo del dueño) |
 | RNF-01 | BCrypt (costo 12) + politica de contraseñas (10+ caracteres, no comunes, limite de 72 bytes) |
 | RNF-02 | Nivel intermedio: JWT firmado, de vida corta, con revocacion (`tokenVersion`) |
 | RNF-03 | La app no recibe ni guarda datos de tarjeta: solo referencia e id de transaccion de Wompi |
@@ -111,9 +112,14 @@ static/ (HTML+CSS+JS)  ──fetch JSON──►  web/Controllers  ──►  se
 
 ## Pendiente antes de salir al mercado
 
-1. **Verificacion de correo y recuperar contraseña** (requiere un proveedor de correo, p. ej. Resend o Brevo con plan gratuito).
-2. **Rotacion de la clave maestra** (hoy el texto cifrado no lleva version de clave).
-3. **Limitador compartido (Redis)** si se corre mas de una instancia; hoy cuenta por instancia.
-4. **Suscripcion recurrente**: hoy cada pago extiende 30 dias; el cobro automatico requiere tokenizar la fuente de pago en Wompi.
-5. Revision de la base de conocimiento, terminos de uso y politica de datos por un abogado.
-6. Las respuestas de la IA son orientacion general y no reemplazan a un abogado.
+Hecho en codigo y probado: verificacion de correo, recuperar contraseña, adjuntos cifrados, RAG gestionable y exportacion a Word/PDF.
+Lo que sigue depende de tus cuentas y decisiones:
+
+1. **Probar Wompi en sandbox** con tus llaves: `docs/WOMPI.md` y `scripts/wompi-webhook-smoke.ps1`.
+2. **Desplegar en Railway** con PostgreSQL, correo SMTP y dominio: `docs/DESPLIEGUE.md`.
+3. **Cargar normativa real** en la base de conocimiento (panel de administracion) y revisarla con un abogado.
+4. Terminos de uso y politica de privacidad revisados por un abogado (hoy son borradores).
+5. Confirmar las condiciones de uso de datos de tu plan de Google AI (el gratuito puede usar los datos).
+6. Mas adelante: rotacion de la clave maestra, limitador compartido (Redis), cobro recurrente, antivirus para adjuntos, OCR/analisis de imagenes.
+
+Las respuestas de la IA son orientacion general y no reemplazan a un abogado.

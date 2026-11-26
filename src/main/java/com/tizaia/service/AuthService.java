@@ -1,7 +1,10 @@
 package com.tizaia.service;
 
 import com.tizaia.model.AppUser;
+import com.tizaia.model.EmailToken;
 import com.tizaia.repository.Repositories.PlanRepository;
+import com.tizaia.security.AccountTokenService;
+import org.springframework.transaction.annotation.Transactional;
 import com.tizaia.repository.Repositories.UserRepository;
 import com.tizaia.security.JwtService;
 import com.tizaia.security.PasswordPolicy;
@@ -32,9 +35,14 @@ public class AuthService {
     private final String dummyHash;
 
     private final PlanRepository plans;
+    private final AccountMailer mailer;
+    private final AccountTokenService tokens;
 
     public AuthService(UserRepository users, PasswordEncoder encoder, JwtService jwt,
-                       RefreshTokenService refresh, AuditService audit, PlanRepository plans) {
+                       RefreshTokenService refresh, AuditService audit, PlanRepository plans,
+                       AccountMailer mailer, AccountTokenService tokens) {
+        this.mailer = mailer;
+        this.tokens = tokens;
         this.plans = plans;
         this.users = users;
         this.encoder = encoder;
@@ -62,7 +70,52 @@ public class AuthService {
             throw new ApiException(409, "Ya existe una cuenta con ese correo");
         }
         audit.record(u.getId(), "REGISTER", null, ip);
+        mailer.sendVerification(u);
         return open(u);
+    }
+
+    /** Siempre responde igual, exista o no el correo: no permite averiguar qué cuentas existen. */
+    public void forgotPassword(String email, String ip) {
+        users.findByEmail(normalize(email)).filter(AppUser::isEnabled).ifPresent(u -> {
+            mailer.sendReset(u);
+            audit.record(u.getId(), "PASSWORD_RESET_REQUESTED", null, ip);
+        });
+    }
+
+    /**
+     * Restablece la contraseña con el token del correo. Es transaccional: si la contraseña no cumple la política,
+     * el token no se gasta. Cierra todas las sesiones y desbloquea la cuenta; haber recibido el correo también
+     * demuestra que el usuario controla ese correo.
+     */
+    @Transactional
+    public void resetPassword(String token, String newPassword, String ip) {
+        PasswordPolicy.validate(newPassword, null);
+        Long userId = tokens.consume(token, EmailToken.Purpose.RESET);
+        AppUser u = users.findById(userId).filter(AppUser::isEnabled)
+                .orElseThrow(() -> new ApiException(400, "El enlace no es válido o ya venció. Solicita uno nuevo."));
+        PasswordPolicy.validate(newPassword, u.getEmail());
+        u.setPasswordHash(encoder.encode(newPassword));
+        u.bumpTokenVersion();
+        u.setFailedLogins(0);
+        u.setLockedUntil(null);
+        u.setEmailVerified(true);
+        users.save(u);
+        refresh.revokeAll(u.getId());
+        audit.record(u.getId(), "PASSWORD_RESET", null, ip);
+    }
+
+    @Transactional
+    public void verifyEmail(String token, String ip) {
+        Long userId = tokens.consume(token, EmailToken.Purpose.VERIFY);
+        AppUser u = users.findById(userId).orElseThrow(() -> new ApiException(400, "El enlace no es válido."));
+        u.setEmailVerified(true);
+        users.save(u);
+        audit.record(u.getId(), "EMAIL_VERIFIED", null, ip);
+    }
+
+    public void resendVerification(Long userId) {
+        AppUser u = users.findById(userId).orElseThrow(() -> new ApiException(401, "Sesión inválida"));
+        if (!u.isEmailVerified()) mailer.sendVerification(u);
     }
 
     /** RF-07: autenticación con mensaje uniforme, tiempo constante aproximado y bloqueo temporal. */
@@ -138,6 +191,6 @@ public class AuthService {
         boolean active = u.planActive();
         return new UserView(u.getId(), u.getName(), u.getInstitution(), u.getEmail(), u.getRole(),
                 u.getPlan().getCode(), u.getPlan().getLabel(), active, u.getPlanExpiresAt(),
-                active ? u.getPlan().getQuota() : 0, u.getPeriodUsed());
+                active ? u.getPlan().getQuota() : 0, u.getPeriodUsed(), u.isEmailVerified());
     }
 }
