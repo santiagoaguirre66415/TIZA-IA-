@@ -52,7 +52,9 @@ El plan se activa solo cuando Wompi lo confirma (evento firmado o consulta direc
   crea `V3__descripcion.sql`; nunca edites una migracion ya aplicada. Hibernate solo **valida** (`ddl-auto: validate`).
 - Una base **PostgreSQL** creada por el prototipo anterior se adopta como V1 y recibe V2 y V3. Una base **H2 local** del
   prototipo no es compatible (H2 creo columnas `ENUM`): muevela de `./data` y la app creara una nueva.
-- Las migraciones aun no se han probado contra PostgreSQL real; hazlo antes del primer despliegue.
+- **Pruebas sobre PostgreSQL real:** `mvn test` repite las suites de integracion (`*PostgresTest`) contra un PostgreSQL 14
+  embebido (sin Docker) y `PostgresUpgradeTest` simula una base del prototipo con datos y la actualiza a V3. El embebido
+  es PG 14; antes del primer despliegue haz una prueba de humo contra la version que use tu proveedor (Railway ofrece 15-17).
 ## Hito inicial: validar la API de Gemini con Postman
 
 `POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`

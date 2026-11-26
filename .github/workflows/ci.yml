@@ -14,5 +14,5 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
-      - name: Pruebas (incluye migraciones, auth, pagos y aislamiento de datos)
+      - name: Pruebas en H2 y en PostgreSQL embebido (migraciones, auth, pagos, cupos y aislamiento de datos)
         run: mvn -B verify
