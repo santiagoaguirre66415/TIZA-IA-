@@ -54,6 +54,7 @@ input, select, textarea {
 }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--verde); box-shadow: 0 0 0 3px rgba(17, 122, 94, .22); }
 textarea { resize: vertical; min-height: 4.5rem; }
+.only-mobile { display: none; }
 .section-title { font-size: 1.35rem; margin: 2.5rem 0 0; }
 tr.off td { color: var(--carbon-suave); text-decoration: line-through; }
 tr.off td:last-child { text-decoration: none; }
@@ -220,9 +221,27 @@ td input[type="number"] { width: 5rem; }
 @media (max-width: 800px) {
   .topbar { height: auto; flex-wrap: wrap; padding: .6rem 1rem; }
   .layout { grid-template-columns: 1fr; height: auto; }
-  .sidebar { border-right: 0; border-bottom: 1px solid var(--linea); max-height: 34vh; }
-  .chat { height: 85vh; }
+  /* El historial pasa a un panel lateral que se abre con el botón "Historial". */
+  .only-mobile { display: inline-flex; }
+  .sidebar { position: fixed; z-index: 20; top: 0; bottom: 0; left: 0; width: min(86vw, 320px); transform: translateX(-100%); transition: transform .2s; box-shadow: none; }
+  .sidebar.open { transform: none; box-shadow: 0 0 0 100vmax rgba(10, 43, 32, .55); }
+  .chat { height: calc(100vh - 110px); min-height: 480px; }
   .hero { padding: 1.75rem 1.5rem; } .hero img { display: none; }
   .chips { grid-template-columns: 1fr; }
+}
+/* Menú de cuenta (desplegable de la cabecera) */
+.menu { position: relative; }
+.menu summary { list-style: none; cursor: pointer; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu summary::after { content: ""; width: 6px; height: 6px; margin-left: .15rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); }
+.menu-list { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; min-width: 220px; display: flex; flex-direction: column; padding: .4rem; background: var(--papel); border: 1px solid var(--linea); border-radius: var(--r-md); box-shadow: 0 14px 34px rgba(10, 43, 32, .3); }
+.topbar .menu-list .btn { color: var(--carbon); background: transparent; border-color: transparent; justify-content: flex-start; padding: .65rem .8rem; font-weight: 500; }
+.topbar .menu-list .btn:hover { background: rgba(15, 61, 46, .08); }
+
+@media (max-width: 800px) {
+  .hide-mobile { display: none !important; }
+  .topbar { flex-wrap: nowrap; height: 64px; padding: 0 .75rem; gap: .4rem; }
+  .brand { font-size: 1.05rem; white-space: nowrap; }
+  .brand img { width: 32px; height: 32px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }

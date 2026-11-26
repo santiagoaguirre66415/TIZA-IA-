@@ -102,10 +102,10 @@ function renderUser() {
   const badge = $("plan-badge");
   if (me.planActive) {
     badge.textContent = `${me.planLabel} · vence ${fmtDate(me.planExpiresAt)}`;
-    badge.className = "badge active";
+    badge.classList.add("active");
   } else {
     badge.textContent = "Sin plan activo";
-    badge.className = "badge";
+    badge.classList.remove("active");
   }
   $("banner").hidden = me.planActive;
   $("link-admin").hidden = me.role !== "ADMIN";
@@ -222,7 +222,12 @@ $("btn-plans").addEventListener("click", openPlans);
 $("banner-plans").addEventListener("click", openPlans);
 
 /* ---------- Documentos (Plan Avanzado) ---------- */
-$("btn-doc").addEventListener("click", () => { $("doc-msg").textContent = ""; $("doc-dialog").showModal(); });
+function openDoc() { $("account-menu").open = false; $("doc-msg").textContent = ""; $("doc-dialog").showModal(); }
+$("btn-doc").addEventListener("click", openDoc);
+$("btn-doc-m").addEventListener("click", openDoc);
+// El menú de cuenta se cierra al elegir una opción o al hacer clic fuera.
+$("account-menu").addEventListener("click", (e) => { if (e.target.closest(".menu-list .btn")) $("account-menu").open = false; });
+document.addEventListener("click", (e) => { if (!e.target.closest("#account-menu")) $("account-menu").open = false; });
 $("doc-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const msg = $("doc-msg");
@@ -245,6 +250,16 @@ $("doc-form").addEventListener("submit", async (e) => {
 
 document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
 $("btn-logout").addEventListener("click", logout);
+
+/* ---------- Historial como panel en móvil ---------- */
+function toggleSidebar(open) {
+  $("sidebar").classList.toggle("open", open);
+  $("btn-history").setAttribute("aria-expanded", String(open));
+}
+$("btn-history").addEventListener("click", () => toggleSidebar(!$("sidebar").classList.contains("open")));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") toggleSidebar(false); });
+$("sidebar").addEventListener("click", (e) => { if (e.target.closest("button.open, #btn-new")) toggleSidebar(false); });
+$("messages").addEventListener("click", () => toggleSidebar(false));
 
 /* ---------- Cambio de contraseña ---------- */
 $("btn-account").addEventListener("click", () => { $("pwd-msg").textContent = ""; $("pwd-form").reset(); $("pwd-dialog").showModal(); });
@@ -285,7 +300,7 @@ async function confirmPayment(id) {
 /* ---------- Inicio ---------- */
 async function init() {
   me = await restoreSession();
-  if (!me) { location.href = "/index.html"; return; }
+  if (!me) { location.href = "/acceso.html"; return; }
 
   const params = new URLSearchParams(location.search);
   const txId = params.get("id");

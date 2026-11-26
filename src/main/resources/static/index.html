@@ -3,79 +3,188 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tiza.ia – Acceso</title>
+  <title>Tiza IA – Asesoría legal educativa para rectores y directivos docentes</title>
+  <meta name="description" content="Consulta convivencia escolar, debido proceso y protección de menores con orientación jurídica clara y práctica, basada en la normativa colombiana. Tus casos se guardan cifrados.">
+  <meta property="og:title" content="Tiza IA – Asesoría legal educativa">
+  <meta property="og:description" content="Orientación jurídica clara para rectores y directivos docentes de Colombia.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="/img/logo.png">
+  <meta name="theme-color" content="#0f3d2e">
   <link rel="icon" href="/img/icono.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Poppins:wght@500;600;700&display=swap">
   <link rel="stylesheet" href="/css/tiza.css">
+  <link rel="stylesheet" href="/css/landing.css">
 </head>
-<body>
-  <div class="auth">
-    <section class="auth-brand on-board" aria-label="Tiza.ia">
-      <div class="logo-card"><img src="/img/logo.png" alt="Tiza IA – Legal App"></div>
+<body class="landing">
+  <a class="skip" href="#contenido">Saltar al contenido</a>
 
-      <div>
-        <p class="eyebrow">Asesoría legal educativa</p>
-        <h1>Claridad, criterio e innovación al servicio de la educación.</h1>
-        <p class="lead">Conocimiento jurídico y soluciones para una educación más segura y consciente.</p>
+  <header class="site-header">
+    <a class="site-logo" href="/" aria-label="Tiza IA – inicio"><img src="/img/logo.png" alt="Tiza IA – Legal App"></a>
+    <nav class="site-nav" aria-label="Secciones">
+      <a href="#temas">Qué puedes consultar</a>
+      <a href="#como-funciona">Cómo funciona</a>
+      <a href="#planes">Planes</a>
+      <a href="#preguntas">Preguntas</a>
+    </nav>
+    <div class="site-actions">
+      <a class="btn small outline" href="/acceso.html">Ingresar</a>
+      <a class="btn small" href="/acceso.html?registro">Crear cuenta</a>
+    </div>
+  </header>
+
+  <main id="contenido">
+    <!-- Hero: el pizarrón con una consulta real -->
+    <section class="hero-band">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <h1>Orientación legal clara para dirigir tu colegio con seguridad</h1>
+          <p class="lead">Pregunta sobre convivencia escolar, debido proceso o protección de menores y recibe una respuesta práctica con las normas colombianas que aplican. Cada caso conserva su propio contexto.</p>
+          <div class="cta-row">
+            <a class="btn big" href="/acceso.html?registro">Crear cuenta</a>
+            <a class="btn big outline" href="#planes">Ver planes</a>
+          </div>
+          <p class="fine">Registrarte es gratis. Pagas solo cuando eliges un plan.</p>
+        </div>
+
+        <figure class="board" aria-label="Ejemplo de una consulta en Tiza IA">
+          <figcaption class="board-label">Ejemplo ilustrativo</figcaption>
+          <p class="chalk-q">Un estudiante de noveno grado agredió a un compañero. ¿Qué ruta debo seguir antes de sancionarlo?</p>
+          <div class="paper-a">
+            <p class="a-line l1">Antes de sancionar, activa la <strong>ruta de atención integral</strong> de la Ley 1620 de 2013 (Decreto 1965 de 2013, hoy compilado en el Decreto 1075 de 2015):</p>
+            <ol>
+              <li class="a-line l2">Registra el caso y reúnelo con el Comité Escolar de Convivencia.</li>
+              <li class="a-line l3">Garantiza el debido proceso: informa al estudiante y a su acudiente y escucha sus descargos.</li>
+              <li class="a-line l4">Aplica solo las medidas previstas en el manual de convivencia.</li>
+            </ol>
+            <p class="a-line l5 ask">Para afinar el protocolo: ¿la agresión dejó lesiones?</p>
+          </div>
+        </figure>
       </div>
+    </section>
 
-      <ul class="points">
-        <li>
-          <span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M5 7h14M5 7l-3 7a4 4 0 0 0 6 0L5 7zm14 0l-3 7a4 4 0 0 0 6 0l-3-7zM8 21h8"/></svg></span>
-          <div><strong>Orientación jurídica clara</strong><span>Convivencia escolar, debido proceso y protección de menores.</span></div>
-        </li>
-        <li>
-          <span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
-          <div><strong>Tus casos, cifrados</strong><span>Cada consulta se guarda protegida y solo tú puedes leerla.</span></div>
-        </li>
-        <li>
-          <span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5-9-5zM7 11.5V16c0 1.5 2.2 3 5 3s5-1.5 5-3v-4.5"/></svg></span>
-          <div><strong>Pensado para directivos docentes</strong><span>Rectores y coordinadores, con respuestas prácticas y accionables.</span></div>
-        </li>
+    <!-- Temas: lista con norma al lado, no tarjetas idénticas -->
+    <section class="section" id="temas" aria-labelledby="h-temas">
+      <div class="section-head">
+        <h2 id="h-temas">Lo que más se consulta en la rectoría</h2>
+        <p>Respuestas basadas en la normativa colombiana vigente. Si falta información para orientarte bien, Tiza IA te hace preguntas.</p>
+      </div>
+      <ul class="topics">
+        <li><div><h3>Convivencia escolar y acoso</h3><p>Comité de convivencia, rutas de atención y protocolos por tipo de situación.</p></div><span class="norm">Ley 1620 de 2013</span></li>
+        <li><div><h3>Debido proceso y manual de convivencia</h3><p>Cómo sancionar sin vulnerar derechos y qué debe decir tu manual.</p></div><span class="norm">Decreto 1075 de 2015</span></li>
+        <li><div><h3>Protección de niños, niñas y adolescentes</h3><p>Interés superior del menor y deber de denunciar.</p></div><span class="norm">Ley 1098 de 2006</span></li>
+        <li><div><h3>Datos personales y habeas data</h3><p>Qué información de un estudiante puedes compartir y con quién.</p></div><span class="norm">Ley 1581 de 2012</span></li>
+        <li><div><h3>Funciones del rector y gobierno escolar</h3><p>Competencias, consejo directivo y actos administrativos.</p></div><span class="norm">Ley 115 de 1994</span></li>
+        <li><div><h3>Derechos de petición y resoluciones</h3><p>Responder a tiempo y redactar resoluciones rectorales con estructura correcta.</p></div><span class="norm">Plan Avanzado</span></li>
       </ul>
     </section>
 
-    <main class="auth-form">
-      <div class="auth-card">
-        <h2 id="titulo">Bienvenido de nuevo</h2>
-        <p class="sub">Ingresa para continuar con tus consultas.</p>
-
-        <div class="tabs" role="tablist" aria-label="Acceso">
-          <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="login-form">Ingresar</button>
-          <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="register-form">Crear cuenta</button>
-        </div>
-
-        <form id="login-form" novalidate>
-          <label for="login-email">Correo</label>
-          <input id="login-email" type="email" autocomplete="username" required>
-          <label for="login-password">Contraseña</label>
-          <input id="login-password" type="password" autocomplete="current-password" required>
-          <button class="btn" type="submit">Ingresar</button>
-        </form>
-
-        <form id="register-form" hidden novalidate>
-          <label for="reg-name">Nombre</label>
-          <input id="reg-name" type="text" autocomplete="name" maxlength="120" required>
-          <label for="reg-institution">Institución educativa</label>
-          <input id="reg-institution" type="text" maxlength="160" required>
-          <label for="reg-email">Correo</label>
-          <input id="reg-email" type="email" autocomplete="email" required>
-          <label for="reg-password">Contraseña</label>
-          <input id="reg-password" type="password" autocomplete="new-password" minlength="10" maxlength="72" aria-describedby="pwd-help" required>
-          <p id="pwd-help" class="hint">Mínimo 10 caracteres, con letras y números o símbolos.</p>
-          <label class="check" for="reg-terms">
-            <input id="reg-terms" type="checkbox" required>
-            <span>Acepto los términos de uso y autorizo el tratamiento de mis datos personales conforme a la Ley 1581 de 2012.</span>
-          </label>
-          <button class="btn" type="submit">Crear cuenta</button>
-        </form>
-
-        <p id="msg" class="msg" role="alert"></p>
+    <!-- Cómo funciona: aquí sí es una secuencia -->
+    <section class="section alt" id="como-funciona" aria-labelledby="h-como">
+      <div class="section-head">
+        <h2 id="h-como">Cómo funciona</h2>
       </div>
-    </main>
-  </div>
-  <script type="module" src="/js/index.js"></script>
+      <ol class="steps">
+        <li><span class="n" aria-hidden="true">1</span><div><h3>Crea tu cuenta</h3><p>Con tu nombre, institución y correo. Sin tarjeta.</p></div></li>
+        <li><span class="n" aria-hidden="true">2</span><div><h3>Elige un plan</h3><p>Pagas en Wompi y tu plan se activa al confirmarse el pago. Dura 30 días.</p></div></li>
+        <li><span class="n" aria-hidden="true">3</span><div><h3>Consulta cada caso por separado</h3><p>Cada consulta tiene su propio hilo. Puedes volver a él cuando quieras.</p></div></li>
+      </ol>
+    </section>
+
+    <!-- Privacidad: banda de pizarrón -->
+    <section class="privacy-band" aria-labelledby="h-priv">
+      <div class="privacy-inner">
+        <h2 id="h-priv">Los casos de tu colegio son tuyos</h2>
+        <p class="lead">Trabajamos con información delicada, a veces de menores de edad. Por eso la privacidad no es un extra.</p>
+        <ul class="facts">
+          <li><strong>Cifrado en reposo</strong><span>Cada consulta se guarda cifrada con AES-256 y una clave distinta por usuario.</span></li>
+          <li><strong>Aislamiento entre cuentas</strong><span>Ninguna institución puede ver las consultas de otra. Ni el panel de administración muestra su contenido.</span></li>
+          <li><strong>Datos enmascarados hacia la IA</strong><span>Los correos y números largos se ocultan antes de enviar el texto al modelo.</span></li>
+          <li><strong>Tu tarjeta nunca pasa por nosotros</strong><span>El pago ocurre en Wompi. Tiza IA no recibe ni guarda datos de tarjeta.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Planes (precios en vivo desde la API) -->
+    <section class="section" id="planes" aria-labelledby="h-planes">
+      <div class="section-head">
+        <h2 id="h-planes">Planes</h2>
+        <p>Cada pago dura 30 días y no se renueva solo. Los precios están en pesos colombianos.</p>
+      </div>
+      <div class="plans-row">
+        <article class="plan-lp">
+          <h3>Plan Básico</h3>
+          <p class="price"><span data-price="BASICO">$20.000</span><small> al mes</small></p>
+          <p class="plan-for">Para resolver tus dudas jurídicas del día a día.</p>
+          <ul>
+            <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Consultas con IA jurídica estándar</li>
+            <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Historial cifrado de tus casos</li>
+            <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Contexto propio por cada caso</li>
+          </ul>
+          <a class="btn outline block" href="/acceso.html?registro">Empezar con el Básico</a>
+        </article>
+        <article class="plan-lp featured">
+          <h3>Plan Avanzado</h3>
+          <p class="price"><span data-price="AVANZADO">$100.000</span><small> al mes</small></p>
+          <p class="plan-for">Para redactar documentos con respaldo normativo.</p>
+          <ul>
+            <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Todo lo del Plan Básico</li>
+            <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Base de conocimiento jurídica anonimizada</li>
+            <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Generación de resoluciones y otros documentos</li>
+          </ul>
+          <a class="btn block" href="/acceso.html?registro">Empezar con el Avanzado</a>
+        </article>
+      </div>
+    </section>
+
+    <section class="section alt" id="preguntas" aria-labelledby="h-faq">
+      <div class="section-head">
+        <h2 id="h-faq">Preguntas frecuentes</h2>
+      </div>
+      <div class="faq">
+        <details>
+          <summary>¿Tiza IA reemplaza a un abogado?</summary>
+          <p>No. Es orientación general para que entiendas tu caso y sepas qué preguntar. Para decisiones de alto riesgo, como una sanción grave o un proceso judicial, consulta con un abogado.</p>
+        </details>
+        <details>
+          <summary>¿Qué pasa con la información de mis estudiantes?</summary>
+          <p>Se guarda cifrada y solo tú puedes leerla. Aun así, te recomendamos describir los casos sin nombres ni documentos de identidad. Puedes usar marcadores como [ESTUDIANTE].</p>
+        </details>
+        <details>
+          <summary>¿Qué medios de pago puedo usar?</summary>
+          <p>Pagas en la pasarela de Wompi, con los medios que esta ofrece. Tiza IA no ve ni guarda los datos de tu tarjeta.</p>
+        </details>
+        <details>
+          <summary>¿Qué pasa cuando vence mi plan?</summary>
+          <p>No se cobra de forma automática. Cuando vence, puedes seguir leyendo tu historial, pero para hacer nuevas consultas debes renovar el plan.</p>
+        </details>
+        <details>
+          <summary>¿Cómo sé que las normas son correctas?</summary>
+          <p>Tiza IA cita las normas colombianas que aplican y te avisa cuando no está seguro. Verifica siempre el texto vigente de la norma antes de actuar.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="final-cta">
+      <h2>Resuelve tu próximo caso con criterio</h2>
+      <a class="btn big" href="/acceso.html?registro">Crear cuenta</a>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <a class="site-logo" href="/" aria-label="Tiza IA – inicio"><img src="/img/logo.png" alt="Tiza IA – Legal App"></a>
+      <p>Claridad, criterio e innovación al servicio de la educación.</p>
+      <nav aria-label="Legal">
+        <a href="/terminos.html">Términos de uso</a>
+        <a href="/privacidad.html">Política de privacidad</a>
+        <a href="/acceso.html">Ingresar</a>
+      </nav>
+    </div>
+    <p class="legal-note">Tiza IA ofrece orientación general y no reemplaza la asesoría de un abogado.</p>
+  </footer>
+
+  <script type="module" src="/js/landing.js"></script>
 </body>
 </html>

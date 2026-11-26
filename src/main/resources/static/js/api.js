@@ -27,7 +27,7 @@ export function restoreSession() {
 export async function logout() {
   try { await fetch("/api/auth/logout", { method: "POST", headers: { "X-Tiza-Client": "web" } }); } catch { /* sin red */ }
   session.clearLocal();
-  location.href = "/index.html";
+  location.href = "/";
 }
 
 export async function api(path, { method = "GET", body, retry = true } = {}) {
@@ -40,7 +40,7 @@ export async function api(path, { method = "GET", body, retry = true } = {}) {
   // Access token vencido: se renueva en silencio y se repite la petición una vez.
   if (res.status === 401 && accessToken && retry && !path.startsWith("/api/auth/")) {
     if (await restoreSession()) return api(path, { method, body, retry: false });
-    location.href = "/index.html";
+    location.href = "/acceso.html";
     throw new Error("Tu sesión expiró. Ingresa de nuevo.");
   }
   if (!res.ok) {

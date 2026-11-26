@@ -51,5 +51,8 @@ $("register-form").addEventListener("submit", (e) => {
   });
 });
 
+// Desde la página de inicio: /acceso.html?registro abre directamente "Crear cuenta".
+if (new URLSearchParams(location.search).has("registro")) showTab("register");
+
 // Si queda una sesión válida (cookie de refresh), entrar directamente.
 if (session.hasHint()) restoreSession().then((u) => { if (u) location.href = "/app.html"; });

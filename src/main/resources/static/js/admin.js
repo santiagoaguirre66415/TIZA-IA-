@@ -74,6 +74,6 @@ async function load() {
 }
 
 restoreSession().then((u) => {
-  if (!u) { location.href = "/index.html"; return; }
+  if (!u) { location.href = "/acceso.html"; return; }
   return load();
 }).catch((e) => { toast(e.message); setTimeout(() => (location.href = "/app.html"), 1500); });

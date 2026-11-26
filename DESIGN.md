@@ -30,6 +30,18 @@ Fuentes de la marca: lámina conceptual de Tiza.ia (paleta y tipografías) y log
 - Escala de 4 px (4, 8, 12, 16, 24, 32, 48). Contenido de lectura: 820 px de ancho máximo.
 - Radios: 8 (controles) · 12 (tarjetas) · 20 (paneles grandes). Una sola sombra suave tintada de verde.
 
+## Landing y páginas públicas (`index.html`, `css/landing.css`)
+- **Hero:** pizarrón verde con una consulta real de ejemplo (pregunta en tiza, respuesta sobre papel). Es lo más
+  característico del producto y el único momento animado: la respuesta aparece línea a línea al cargar.
+- **Estructura informativa:** temas como lista con su norma al lado (no tarjetas idénticas); "Cómo funciona" lleva
+  números porque sí es una secuencia; privacidad en banda de pizarrón; planes con el Avanzado en verde para jerarquía.
+- **Precios:** se leen de `/api/planes` (una sola fuente de verdad); el HTML trae el valor por defecto.
+- **Logo:** se usa el de la tiza con destellos. Su PNG tiene fondo blanco, por eso en cabecera marfil se funde con
+  `mix-blend-mode: multiply` y en pizarrón va dentro de una tarjeta blanca. Pendiente: versión SVG sin fondo.
+- **Legal y errores:** `terminos.html` y `privacidad.html` son **borradores** a revisar por un abogado; `error/404.html`
+  y `error/5xx.html` llevan la marca.
+- **Móvil:** el historial es un panel lateral ("Historial"); las acciones secundarias van en el menú "Cuenta".
+
 ## Componentes
 - **Botón primario:** verde + blanco, radio 10, hover más oscuro, foco con anillo dorado. **Secundario:** contorno.
 - **Mensaje usuario:** pizarrón + marfil, alineado a la derecha. **Respuesta:** papel con borde y avatar del logo.

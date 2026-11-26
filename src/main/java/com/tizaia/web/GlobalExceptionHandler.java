@@ -15,6 +15,14 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    private static byte[] notFoundPage() {
+        try (var in = GlobalExceptionHandler.class.getResourceAsStream("/static/error/404.html")) {
+            return in == null ? null : in.readAllBytes();
+        } catch (java.io.IOException ex) {
+            return null;
+        }
+    }
+
     @ExceptionHandler(ApiException.class)
     ResponseEntity<Map<String, String>> api(ApiException e) {
         return ResponseEntity.status(e.status()).body(Map.of("error", e.getMessage()));
@@ -33,9 +41,14 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    ResponseEntity<Map<String, String>> other(Exception e) {
+    ResponseEntity<?> other(Exception e, jakarta.servlet.http.HttpServletRequest req) {
         // Errores de HTTP de Spring (404 de ruta, 405, 415...) conservan su código en vez de volverse 500.
         if (e instanceof org.springframework.web.ErrorResponse er && er.getStatusCode().is4xxClientError()) {
+            // Una página web inexistente muestra la página 404 de la marca; la API responde JSON.
+            if (er.getStatusCode().value() == 404 && !req.getRequestURI().startsWith("/api/")) {
+                byte[] page = notFoundPage();
+                if (page != null) return ResponseEntity.status(404).contentType(new org.springframework.http.MediaType("text", "html", java.nio.charset.StandardCharsets.UTF_8)).body(page);
+            }
             return ResponseEntity.status(er.getStatusCode()).body(Map.of("error", "Solicitud no válida"));
         }
         log.error("Error no controlado", e);

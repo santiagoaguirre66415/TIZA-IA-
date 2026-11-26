@@ -64,6 +64,16 @@ class ApiFlowTest extends ApiTestBase {
     }
 
     @Test
+    void paginaWebInexistenteMuestraLa404DeLaMarcaYPublicasSonAccesibles() throws Exception {
+        mvc.perform(get("/no-existe").accept(MediaType.TEXT_HTML))
+                .andExpect(status().isNotFound()).andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("No encontramos esa página")));
+        for (String page : new String[] {"/", "/acceso.html", "/terminos.html", "/privacidad.html"}) {
+            mvc.perform(get(page)).andExpect(status().isOk());
+        }
+    }
+
+    @Test
     void cabecerasDeSeguridadPresentes() throws Exception {
         mvc.perform(get("/api/planes"))
                 .andExpect(header().exists("Content-Security-Policy"))

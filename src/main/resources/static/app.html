@@ -12,18 +12,25 @@
 </head>
 <body>
   <header class="topbar">
+    <button id="btn-history" class="btn small outline only-mobile" type="button" aria-expanded="false" aria-controls="sidebar">Historial</button>
     <a class="brand" href="/app.html"><img src="/img/icono.png" alt=""> Tiza IA</a>
     <span class="spacer"></span>
-    <span id="plan-badge" class="badge">Cargando…</span>
+    <span id="plan-badge" class="badge hide-mobile">Cargando…</span>
     <button id="btn-plans" class="btn small" type="button">Planes</button>
-    <button id="btn-doc" class="btn small outline" type="button">Generar documento</button>
-    <a id="link-admin" class="btn small outline" href="/admin.html" hidden>Administración</a>
-    <button id="btn-account" class="btn small outline" type="button">Contraseña</button>
-    <button id="btn-logout" class="btn small outline" type="button">Salir</button>
+    <button id="btn-doc" class="btn small outline hide-mobile" type="button">Generar documento</button>
+    <details class="menu" id="account-menu">
+      <summary class="btn small outline">Cuenta</summary>
+      <div class="menu-list">
+        <button id="btn-doc-m" class="btn small only-mobile" type="button">Generar documento</button>
+        <a id="link-admin" class="btn small" href="/admin.html" hidden>Administración</a>
+        <button id="btn-account" class="btn small" type="button">Cambiar contraseña</button>
+        <button id="btn-logout" class="btn small" type="button">Salir</button>
+      </div>
+    </details>
   </header>
 
   <div class="layout">
-    <aside class="sidebar" aria-label="Historial de consultas">
+    <aside id="sidebar" class="sidebar" aria-label="Historial de consultas">
       <button id="btn-new" class="btn block" type="button">
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Nueva consulta
       </button>

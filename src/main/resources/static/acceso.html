@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tiza.ia – Acceso</title>
+  <link rel="icon" href="/img/icono.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Poppins:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="/css/tiza.css">
+</head>
+<body>
+  <div class="auth">
+    <section class="auth-brand on-board" aria-label="Tiza.ia">
+      <a class="logo-card" href="/" aria-label="Tiza IA – volver al inicio"><img src="/img/logo.png" alt="Tiza IA – Legal App"></a>
+
+      <div>
+        <p class="eyebrow">Asesoría legal educativa</p>
+        <h1>Claridad, criterio e innovación al servicio de la educación.</h1>
+        <p class="lead">Conocimiento jurídico y soluciones para una educación más segura y consciente.</p>
+      </div>
+
+      <ul class="points">
+        <li>
+          <span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M5 7h14M5 7l-3 7a4 4 0 0 0 6 0L5 7zm14 0l-3 7a4 4 0 0 0 6 0l-3-7zM8 21h8"/></svg></span>
+          <div><strong>Orientación jurídica clara</strong><span>Convivencia escolar, debido proceso y protección de menores.</span></div>
+        </li>
+        <li>
+          <span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+          <div><strong>Tus casos, cifrados</strong><span>Cada consulta se guarda protegida y solo tú puedes leerla.</span></div>
+        </li>
+        <li>
+          <span class="ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5-9-5zM7 11.5V16c0 1.5 2.2 3 5 3s5-1.5 5-3v-4.5"/></svg></span>
+          <div><strong>Pensado para directivos docentes</strong><span>Rectores y coordinadores, con respuestas prácticas y accionables.</span></div>
+        </li>
+      </ul>
+    </section>
+
+    <main class="auth-form">
+      <div class="auth-card">
+        <h2 id="titulo">Bienvenido de nuevo</h2>
+        <p class="sub">Ingresa para continuar con tus consultas.</p>
+
+        <div class="tabs" role="tablist" aria-label="Acceso">
+          <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="login-form">Ingresar</button>
+          <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="register-form">Crear cuenta</button>
+        </div>
+
+        <form id="login-form" novalidate>
+          <label for="login-email">Correo</label>
+          <input id="login-email" type="email" autocomplete="username" required>
+          <label for="login-password">Contraseña</label>
+          <input id="login-password" type="password" autocomplete="current-password" required>
+          <button class="btn" type="submit">Ingresar</button>
+        </form>
+
+        <form id="register-form" hidden novalidate>
+          <label for="reg-name">Nombre</label>
+          <input id="reg-name" type="text" autocomplete="name" maxlength="120" required>
+          <label for="reg-institution">Institución educativa</label>
+          <input id="reg-institution" type="text" maxlength="160" required>
+          <label for="reg-email">Correo</label>
+          <input id="reg-email" type="email" autocomplete="email" required>
+          <label for="reg-password">Contraseña</label>
+          <input id="reg-password" type="password" autocomplete="new-password" minlength="10" maxlength="72" aria-describedby="pwd-help" required>
+          <p id="pwd-help" class="hint">Mínimo 10 caracteres, con letras y números o símbolos.</p>
+          <label class="check" for="reg-terms">
+            <input id="reg-terms" type="checkbox" required>
+            <span>Acepto los <a href="/terminos.html" target="_blank" rel="noopener">términos de uso</a> y autorizo el tratamiento de mis datos personales según la <a href="/privacidad.html" target="_blank" rel="noopener">política de privacidad</a> (Ley 1581 de 2012).</span>
+          </label>
+          <button class="btn" type="submit">Crear cuenta</button>
+        </form>
+
+        <p id="msg" class="msg" role="alert"></p>
+      </div>
+    </main>
+  </div>
+  <script type="module" src="/js/acceso.js"></script>
+</body>
+</html>
