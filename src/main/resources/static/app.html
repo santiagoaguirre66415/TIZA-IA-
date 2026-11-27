@@ -6,10 +6,16 @@
   <title>Tiza.ia – Consultas</title>
   <link rel="icon" type="image/svg+xml" href="/img/icono.svg">
   <link rel="icon" type="image/png" href="/img/icono.png">
-  <link rel="apple-touch-icon" href="/img/icono.png">
   <link rel="preload" href="/fonts/poppins-600.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/tiza.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Tiza.ia">
+  <script src="/js/pwa.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#prompt">Saltar a la consulta</a>
@@ -38,8 +44,10 @@
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Nueva consulta
       </button>
       <h2>Historial</h2>
+      <input id="history-filter" type="search" class="history-filter" placeholder="Buscar en el historial…" aria-label="Buscar en el historial" autocomplete="off">
       <ul id="history"></ul>
-      <p id="history-empty" class="empty" hidden>Aún no tienes consultas.</p>
+      <p id="history-nomatch" class="empty" hidden>Ninguna consulta coincide.</p>
+      <p id="history-empty" class="empty" hidden>Aquí aparecerán tus casos. Escribe tu primera consulta para empezar.</p>
     </aside>
 
     <main class="chat">
@@ -49,14 +57,30 @@
         <button id="banner-plans" class="btn small" type="button">Ver planes</button>
       </div>
 
-      <div id="verify-banner" class="banner" hidden>
-        <span>Verifica tu correo para poder contratar un plan. Te enviamos un enlace al registrarte.</span>
-        <button id="btn-resend" class="btn small outline" type="button">Reenviar correo</button>
-      </div>
+      <section id="onboarding" class="onboarding" aria-labelledby="ob-title" hidden>
+        <h2 id="ob-title">Empieza en tres pasos</h2>
+        <ol>
+          <li id="ob-verify">
+            <span class="ob-mark" aria-hidden="true"></span>
+            <div><strong>Verifica tu correo</strong><p>Te enviamos un enlace al registrarte. Revisa también la carpeta de spam.</p></div>
+            <button id="btn-resend" class="btn small outline" type="button">Reenviar correo</button>
+          </li>
+          <li id="ob-plan">
+            <span class="ob-mark" aria-hidden="true"></span>
+            <div><strong>Elige tu plan</strong><p id="ob-plan-hint"></p></div>
+            <button id="ob-plans" class="btn small" type="button">Ver planes</button>
+          </li>
+          <li id="ob-ask">
+            <span class="ob-mark" aria-hidden="true"></span>
+            <div><strong>Haz tu primera consulta</strong><p>Escribe tu caso abajo o toca una de las sugerencias.</p></div>
+          </li>
+        </ol>
+      </section>
 
       <div id="messages" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversación"><div class="thread" id="thread"></div></div>
 
       <div class="composer-wrap">
+        <button id="to-bottom" class="btn small to-bottom" type="button" hidden aria-label="Ir al final de la conversación">Ir al final ↓</button>
         <form id="composer" class="composer">
           <ul id="chips" class="chips-attach" aria-label="Archivos adjuntos" hidden></ul>
           <div class="composer-row">
@@ -66,12 +90,13 @@
             </button>
             <label for="prompt" class="sr-only">Tu consulta</label>
             <textarea id="prompt" rows="1" maxlength="8000" placeholder="Escribe tu consulta…" required></textarea>
+            <button id="stop" class="btn outline" type="button" hidden aria-label="Detener la respuesta">Detener</button>
             <button id="send" class="btn" type="submit" aria-label="Enviar consulta">
               Enviar <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </button>
           </div>
         </form>
-        <p class="disclaimer">Orientación general: no reemplaza la asesoría de un abogado. Correos y números largos se enmascaran antes de enviarse a la IA. Adjuntos: PDF o imagen, máx. 5 MB, guardados cifrados; el texto de un PDF se envía a la IA y las imágenes solo se guardan.</p>
+        <p class="disclaimer">Orientación general: no reemplaza la asesoría de un abogado. Correos y números largos se enmascaran antes de enviarse a la IA. Adjuntos: PDF o imagen, máx. 5 MB, guardados cifrados; el texto de un PDF se envía a la IA y las imágenes solo se guardan.<span id="normativa-estado"></span></p>
       </div>
     </main>
   </div>

@@ -37,6 +37,7 @@ public class Conversation {
     public Long getId() { return id; }
     public AppUser getOwner() { return owner; }
     public String getTitleEnc() { return titleEnc; }
+    public void setTitleEnc(String titleEnc) { this.titleEnc = titleEnc; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

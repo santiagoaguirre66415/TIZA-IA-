@@ -40,16 +40,24 @@ public class KnowledgeService {
             "un", "una", "con", "para", "al", "lo", "es", "su", "sus", "como", "mas", "pero", "sin", "sobre", "este", "esta",
             "son", "ser", "han", "hay", "debe", "puede", "cual", "cuales", "entre", "desde", "hasta", "muy", "tambien");
 
-    private record Doc(KnowledgeEntry entry, Map<String, Integer> tf, int len) {}
+    private record Doc(KnowledgeEntry entry, Map<String, Integer> tf, int len, float[] vec) {}
     private record Index(List<Doc> docs, Map<String, Integer> df, double avgLen) {}
 
     private final KnowledgeRepository repo;
     private final AuditService audit;
+    private final org.springframework.beans.factory.ObjectProvider<com.tizaia.ai.EmbeddingClient> embeddings;
+    private final double minSimilarity;
     private volatile Index index; // null = hay que reconstruirlo
+    private final java.util.concurrent.atomic.AtomicBoolean indexing = new java.util.concurrent.atomic.AtomicBoolean();
+    private final java.util.concurrent.atomic.AtomicBoolean again = new java.util.concurrent.atomic.AtomicBoolean();
 
-    public KnowledgeService(KnowledgeRepository repo, AuditService audit) {
+    public KnowledgeService(KnowledgeRepository repo, AuditService audit,
+                            org.springframework.beans.factory.ObjectProvider<com.tizaia.ai.EmbeddingClient> embeddings,
+                            @org.springframework.beans.factory.annotation.Value("${tiza.rag.min-similarity:0.55}") double minSimilarity) {
         this.repo = repo;
         this.audit = audit;
+        this.embeddings = embeddings;
+        this.minSimilarity = minSimilarity;
     }
 
     // ---------- Recuperación ----------
@@ -73,13 +81,113 @@ public class KnowledgeService {
             }
             if (score > 0) scored.add(new Scored(d.entry(), score));
         }
-        return scored.stream().sorted(Comparator.comparingDouble(Scored::score).reversed()).limit(k).map(Scored::entry).toList();
+        List<Scored> byBm25 = scored.stream().sorted(Comparator.comparingDouble(Scored::score).reversed()).toList();
+        List<KnowledgeEntry> semantic = fuseWithSemantic(idx, query, byBm25.stream().map(Scored::entry).toList(), k);
+        if (semantic != null) return semantic;
+        return byBm25.stream().limit(k).map(Scored::entry).toList();
+    }
+
+    /**
+     * Búsqueda por significado (opcional): se combina el orden de BM25 con el de similitud de significado mediante "reciprocal
+     * rank fusion", que no depende de la escala de cada puntaje. Devuelve null si no hay embeddings o fallan, y entonces se usa
+     * solo BM25. El texto de la consulta se enmascara igual que al enviarse al chat.
+     */
+    private List<KnowledgeEntry> fuseWithSemantic(Index idx, String query, List<KnowledgeEntry> bm25, int k) {
+        com.tizaia.ai.EmbeddingClient ec = embeddings.getIfAvailable();
+        if (ec == null || idx.docs().stream().noneMatch(d -> d.vec() != null)) return null;
+        float[] q;
+        try { q = ec.embed(com.tizaia.ai.Anonymizer.mask(query)); }
+        catch (RuntimeException e) { return null; }
+        record Sim(Doc doc, double cos) {}
+        List<Sim> sims = new ArrayList<>();
+        for (Doc d : idx.docs()) {
+            if (d.vec() == null || d.vec().length != q.length) continue;
+            double dot = 0;
+            for (int i = 0; i < q.length; i++) dot += (double) q[i] * d.vec()[i];
+            if (dot >= minSimilarity) sims.add(new Sim(d, dot));
+        }
+        sims.sort(Comparator.comparingDouble(Sim::cos).reversed());
+        Map<Long, Double> score = new HashMap<>();
+        Map<Long, KnowledgeEntry> byId = new HashMap<>();
+        for (int i = 0; i < bm25.size(); i++) { KnowledgeEntry e = bm25.get(i); byId.put(e.getId(), e); score.merge(e.getId(), 1.0 / (60 + i + 1), Double::sum); }
+        for (int i = 0; i < sims.size(); i++) { KnowledgeEntry e = sims.get(i).doc().entry(); byId.put(e.getId(), e); score.merge(e.getId(), 1.0 / (60 + i + 1), Double::sum); }
+        return score.entrySet().stream().sorted(Map.Entry.<Long, Double>comparingByValue().reversed()).limit(k).map(en -> byId.get(en.getKey())).toList();
+    }
+
+    // ---------- Indexado semántico ----------
+
+    public record IndexStatus(boolean enabled, String model, long indexed, long total, boolean running) {}
+
+    public IndexStatus indexStatus() {
+        com.tizaia.ai.EmbeddingClient ec = embeddings.getIfAvailable();
+        List<KnowledgeEntry> all = repo.findAll();
+        String model = ec == null ? null : ec.model();
+        long done = ec == null ? 0 : all.stream().filter(e -> e.getEmbedding() != null && model.equals(e.getEmbeddingModel())).count();
+        return new IndexStatus(ec != null, model, done, all.size(), indexing.get());
+    }
+
+    /**
+     * Calcula el vector de los fragmentos que no lo tienen (o lo tienen de otro modelo). Una sola ejecución a la vez; si se pide
+     * otra mientras corre (por ejemplo al importar varios archivos seguidos), la ejecución en curso repite la pasada al terminar.
+     */
+    public int reindexNow() {
+        com.tizaia.ai.EmbeddingClient ec = embeddings.getIfAvailable();
+        if (ec == null) return 0;
+        if (!indexing.compareAndSet(false, true)) { again.set(true); return 0; }
+        int done = 0;
+        try {
+            do {
+                again.set(false);
+                for (KnowledgeEntry e : repo.findAll()) {
+                    if (e.getEmbedding() != null && ec.model().equals(e.getEmbeddingModel())) continue;
+                    String text = e.getTitle() + "\n" + (e.getContent().length() > 2000 ? e.getContent().substring(0, 2000) : e.getContent());
+                    try {
+                        e.setEmbedding(encode(ec.embed(text)), ec.model());
+                        repo.save(e);
+                        done++;
+                    } catch (RuntimeException ex) { /* se reintenta en la próxima indexación */ }
+                }
+                index = null;
+            } while (again.get());
+        } finally { indexing.set(false); }
+        return done;
+    }
+    /** Lanza el indexado en segundo plano, después de que la transacción actual termine de guardar. */
+    private void scheduleReindex() {
+        if (embeddings.getIfAvailable() == null) return;
+        Runnable job = () -> new Thread(this::reindexNow, "reindex-knowledge").start();
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override public void afterCommit() { job.run(); }
+                    });
+        } else job.run();
+    }
+
+    private static String encode(float[] v) {
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(v.length * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        for (float f : v) b.putFloat(f);
+        return java.util.Base64.getEncoder().encodeToString(b.array());
+    }
+
+    private static float[] decode(String s) {
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(java.util.Base64.getDecoder().decode(s)).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        float[] v = new float[b.remaining() / 4];
+        for (int i = 0; i < v.length; i++) v[i] = b.getFloat();
+        return v;
     }
 
     /** Bloque de texto con los fragmentos relevantes para anteponer a la pregunta ("" si no hay ninguno). */
-    public String contextFor(String text, int k) {
+    public String contextFor(String text, int k) { return contextWithSources(text, k).text(); }
+
+    /** Contexto para la IA y la lista de fuentes que se muestra al usuario ("Título (fuente)"). */
+    public record Context(String text, List<String> sources) {
+        public static final Context EMPTY = new Context("", List.of());
+    }
+
+    public Context contextWithSources(String text, int k) {
         List<KnowledgeEntry> hits = search(text, k);
-        if (hits.isEmpty()) return "";
+        if (hits.isEmpty()) return Context.EMPTY;
         StringBuilder sb = new StringBuilder("\n\nFragmentos de la base de conocimiento jurídica (úsalos como apoyo, cítalos por su "
                 + "número y fuente, y di claramente si no bastan para responder):\n");
         for (int i = 0; i < hits.size(); i++) {
@@ -89,19 +197,24 @@ public class KnowledgeService {
             if (e.getSource() != null && !e.getSource().isBlank()) sb.append(" (").append(e.getSource()).append(")");
             sb.append(": ").append(body).append("\n");
         }
-        return sb.toString();
+        List<String> sources = hits.stream().map(e -> e.getTitle()
+                + (e.getSource() == null || e.getSource().isBlank() ? "" : " (" + e.getSource() + ")")).toList();
+        return new Context(sb.toString(), sources);
     }
 
     private Index index() {
         Index i = index;
         if (i != null) return i;
         synchronized (this) {
-            if (index == null) index = build(repo.findByActiveTrue());
+            if (index == null) {
+                com.tizaia.ai.EmbeddingClient ec = embeddings.getIfAvailable();
+                index = build(repo.findByActiveTrue(), ec == null ? null : ec.model());
+            }
             return index;
         }
     }
 
-    private static Index build(List<KnowledgeEntry> entries) {
+    private static Index build(List<KnowledgeEntry> entries, String embeddingModel) {
         List<Doc> docs = new ArrayList<>();
         Map<String, Integer> df = new HashMap<>();
         long total = 0;
@@ -112,7 +225,11 @@ public class KnowledgeService {
             Map<String, Integer> tf = new HashMap<>();
             for (String t : tokens) tf.merge(t, 1, Integer::sum);
             tf.keySet().forEach(t -> df.merge(t, 1, Integer::sum));
-            docs.add(new Doc(e, tf, Math.max(1, tokens.size())));
+            float[] vec = null;
+            if (embeddingModel != null && e.getEmbedding() != null && embeddingModel.equals(e.getEmbeddingModel())) {
+                try { vec = decode(e.getEmbedding()); } catch (RuntimeException ex) { vec = null; }
+            }
+            docs.add(new Doc(e, tf, Math.max(1, tokens.size()), vec));
             total += tokens.size();
         }
         return new Index(docs, df, docs.isEmpty() ? 1 : Math.max(1.0, (double) total / docs.size()));
@@ -146,6 +263,7 @@ public class KnowledgeService {
         KnowledgeEntry e = repo.save(new KnowledgeEntry(req.title().trim(), req.content().trim(), req.keywords(), clean(req.source())));
         e.setActive(req.active());
         index = null;
+        scheduleReindex();
         audit.record(actorId, "ADMIN_KNOWLEDGE_ADD", "id=" + e.getId() + " title=" + e.getTitle(), ip);
         return detail(e);
     }
@@ -153,12 +271,15 @@ public class KnowledgeService {
     @Transactional
     public KnowledgeDetail update(Long actorId, Long id, KnowledgeRequest req, String ip) {
         KnowledgeEntry e = find(id);
+        boolean textChanged = !e.getTitle().equals(req.title().trim()) || !e.getContent().equals(req.content().trim());
         e.setTitle(req.title().trim());
         e.setContent(req.content().trim());
         e.setKeywords(req.keywords());
         e.setSource(clean(req.source()));
         e.setActive(req.active());
+        if (textChanged) e.setEmbedding(null, null); // el texto cambió: el vector se vuelve a calcular
         index = null;
+        scheduleReindex();
         audit.record(actorId, "ADMIN_KNOWLEDGE_EDIT", "id=" + id, ip);
         return detail(e);
     }
@@ -184,6 +305,7 @@ public class KnowledgeService {
             repo.save(new KnowledgeEntry(t.length() > 200 ? t.substring(0, 200) : t, chunks.get(i), "", clean(source)));
         }
         index = null;
+        scheduleReindex();
         audit.record(actorId, "ADMIN_KNOWLEDGE_IMPORT", "title=" + base + " fragmentos=" + chunks.size(), ip);
         return chunks.size();
     }

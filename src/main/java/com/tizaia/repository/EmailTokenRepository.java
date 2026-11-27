@@ -20,4 +20,9 @@ public interface EmailTokenRepository extends JpaRepository<EmailToken, Long> {
     @Transactional
     @Query("delete from EmailToken t where t.expiresAt < :now")
     int deleteExpired(Instant now);
+
+    @Modifying
+    @Transactional
+    @Query("delete from EmailToken t where t.userId = :userId")
+    int deleteAllFor(Long userId);
 }

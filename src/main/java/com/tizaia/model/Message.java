@@ -41,4 +41,17 @@ public class Message {
     public Author getAuthor() { return author; }
     public String getContentEnc() { return contentEnc; }
     public Instant getCreatedAt() { return createdAt; }
+
+    /** Títulos de la normativa (RAG) en que se apoyó esta respuesta, uno por línea. No son datos del usuario. */
+    @Column(columnDefinition = "TEXT")
+    private String sources;
+
+    /** Valoración del usuario: 1 = me sirvió, -1 = no me sirvió, nulo = sin valorar. */
+    @Column
+    private Short feedback;
+
+    public String getSources() { return sources; }
+    public void setSources(String sources) { this.sources = sources; }
+    public Short getFeedback() { return feedback; }
+    public void setFeedback(Short feedback) { this.feedback = feedback; }
 }

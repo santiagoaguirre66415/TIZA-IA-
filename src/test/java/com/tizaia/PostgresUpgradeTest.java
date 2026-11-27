@@ -38,7 +38,7 @@ class PostgresUpgradeTest {
 
         var result = Flyway.configure().dataSource(ds).locations("classpath:db/migration")
                 .baselineOnMigrate(true).baselineVersion("1").load().migrate();
-        assertThat(result.migrationsExecuted).isEqualTo(7); // V2..V8 (V1 se adopta como línea base)
+        assertThat(result.migrationsExecuted).isEqualTo(14); // V2..V15 (V1 se adopta como línea base)
 
         try (Connection c = ds.getConnection(); Statement s = c.createStatement()) {
             ResultSet r = s.executeQuery("SELECT u.plan, u.period_used, u.token_version, u.enabled, p.label, p.monthly_quota "

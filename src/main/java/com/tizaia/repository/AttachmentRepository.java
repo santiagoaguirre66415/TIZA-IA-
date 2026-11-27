@@ -28,4 +28,9 @@ public interface AttachmentRepository extends JpaRepository<Attachment, Long> {
     @Transactional
     @Query("delete from Attachment a where a.messageId is null and a.createdAt < :before")
     int deleteOrphans(Instant before);
+
+    @Modifying
+    @Transactional
+    @Query("delete from Attachment a where a.ownerId = :ownerId")
+    int deleteAllFor(Long ownerId);
 }

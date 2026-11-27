@@ -3,3 +3,19 @@ data/
 *.iml
 .idea/
 .env
+
+# Apps moviles (Capacitor)
+mobile/node_modules/
+mobile/android/.gradle/
+mobile/android/app/build/
+mobile/android/local.properties
+mobile/android/capacitor-cordova-android-plugins/
+mobile/ios/App/Pods/
+mobile/ios/DerivedData/
+
+# Pruebas E2E
+e2e/node_modules/
+e2e/.auth/
+e2e/test-results/
+e2e/playwright-report/
+e2e/data/

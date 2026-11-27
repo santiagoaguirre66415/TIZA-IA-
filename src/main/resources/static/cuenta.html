@@ -6,8 +6,14 @@
   <title>Tiza.ia – Mi suscripción</title>
   <link rel="icon" type="image/svg+xml" href="/img/icono.svg">
   <link rel="icon" type="image/png" href="/img/icono.png">
-  <link rel="apple-touch-icon" href="/img/icono.png">
   <link rel="stylesheet" href="/css/tiza.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Tiza.ia">
+  <script src="/js/pwa.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -37,7 +43,7 @@
     <h2 class="section-title">Historial de pagos</h2>
     <div class="table-wrap">
       <table>
-        <caption class="sr-only">Historial de pagos</caption><thead><tr><th scope="col">Fecha</th><th scope="col">Plan</th><th scope="col">Monto</th><th scope="col">Estado</th><th scope="col">Referencia</th></tr></thead>
+        <caption class="sr-only">Historial de pagos</caption><thead><tr><th scope="col">Fecha</th><th scope="col">Plan</th><th scope="col">Monto</th><th scope="col">Estado</th><th scope="col">Referencia</th><th scope="col"><span class="sr-only">Comprobante</span></th></tr></thead>
         <tbody id="payments"></tbody>
       </table>
     </div>
@@ -63,6 +69,35 @@
         <button id="btn-close-others" class="btn small outline" type="button" hidden>Cerrar las demás</button>
       </div>
       <ul id="sessions" class="session-list"></ul>
+    </section>
+    <section class="sec-card" aria-labelledby="push-title" id="push-card" hidden>
+      <div class="sec-row">
+        <div>
+          <h3 id="push-title">Avisos en este dispositivo <span id="push-pill" class="status-pill">Desactivados</span></h3>
+          <p id="push-help" class="hint">Te avisamos cuando tu plan esté por vencer, aunque tengas Tiza IA cerrada. En iPhone, instala primero la app en la pantalla de inicio.</p>
+        </div>
+        <button id="btn-push" class="btn small outline" type="button">Activar avisos</button>
+      </div>
+    </section>
+
+    <section class="sec-card" aria-labelledby="exp-title">
+      <div class="sec-row">
+        <div>
+          <h3 id="exp-title">Descargar mis datos</h3>
+          <p class="hint">Un archivo con tu perfil, tus consultas y tus pagos. Tienes derecho a conocer los datos que guardamos de ti.</p>
+        </div>
+        <button id="btn-export" class="btn small outline" type="button">Descargar</button>
+      </div>
+    </section>
+
+    <section class="sec-card" aria-labelledby="del-title">
+      <div class="sec-row">
+        <div>
+          <h3 id="del-title">Eliminar mi cuenta</h3>
+          <p class="hint">Borra tus consultas, mensajes, archivos adjuntos y datos personales. No se puede deshacer. Los registros de pago se conservan sin tus datos por obligación contable.</p>
+        </div>
+        <button id="btn-delete" class="btn small outline" type="button">Eliminar cuenta</button>
+      </div>
     </section>
   </main>
 
@@ -109,6 +144,26 @@
       <div class="dialog-actions">
         <button class="btn outline" type="button" data-close>Cancelar</button>
         <button class="btn" type="submit">Desactivar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="del-dialog" aria-labelledby="del-dialog-title">
+    <h2 id="del-dialog-title">Eliminar tu cuenta</h2>
+    <p class="sub">Se borrarán tus consultas, mensajes y adjuntos, y se cerrará tu sesión en todos los dispositivos. Esta acción no se puede deshacer.</p>
+    <form id="del-form" novalidate>
+      <label for="del-password">Contraseña <span class="hint">(déjala vacía si entras solo con Auth0)</span></label>
+      <input id="del-password" type="password" autocomplete="current-password">
+      <div id="del-code-row" hidden>
+        <label for="del-code">Código de verificación en dos pasos</label>
+        <input id="del-code" type="text" autocomplete="one-time-code" maxlength="20">
+      </div>
+      <label for="del-confirm">Escribe ELIMINAR para confirmar</label>
+      <input id="del-confirm" type="text" autocomplete="off" autocapitalize="characters" required>
+      <p id="del-msg" class="msg" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="btn outline" type="button" data-close>Cancelar</button>
+        <button class="btn" type="submit">Eliminar definitivamente</button>
       </div>
     </form>
   </dialog>

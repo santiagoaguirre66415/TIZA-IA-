@@ -44,6 +44,22 @@ public class AccountMailer {
                         + "tu contraseña no cambiará.\n\nTiza IA");
     }
 
+    public void sendExpiryNotice(AppUser u) {
+        String when = java.time.format.DateTimeFormatter.ofPattern("d/MM/yyyy").format(u.getPlanExpiresAt().atZone(java.time.ZoneId.of("America/Bogota")));
+        send(u.getEmail(), "Tu plan de Tiza IA vence pronto",
+                "Hola " + u.getName() + ",\n\nTu " + u.getPlan().getLabel() + " vence el " + when + ". Renuévalo desde Mi suscripción para no "
+                        + "perder el acceso:\n\n" + publicUrl + "/cuenta.html\n\nTiza IA");
+    }
+
+    /** Aviso de un inicio de sesión desde un dispositivo o lugar que la cuenta no había usado. */
+    public void sendLoginAlert(AppUser u, String device, String ip) {
+        String when = java.time.format.DateTimeFormatter.ofPattern("d/MM/yyyy HH:mm").format(java.time.ZonedDateTime.now(java.time.ZoneId.of("America/Bogota")));
+        send(u.getEmail(), "Nuevo inicio de sesión en tu cuenta de Tiza IA",
+                "Hola " + u.getName() + ",\n\nSe inició sesión en tu cuenta (" + when + ", hora de Colombia) desde:\n\nDispositivo: " + device
+                        + "\nDirección IP: " + (ip == null ? "desconocida" : ip) + "\n\nSi fuiste tú, no tienes que hacer nada. Si no, cambia tu contraseña y "
+                        + "cierra las demás sesiones desde " + publicUrl + "/cuenta.html\n\nTiza IA");
+    }
+
     private void send(String to, String subject, String body) {
         executor.execute(() -> mail.send(to, subject, body));
     }

@@ -15,6 +15,10 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    private final com.tizaia.service.ErrorAlerter alerter;
+
+    public GlobalExceptionHandler(com.tizaia.service.ErrorAlerter alerter) { this.alerter = alerter; }
+
     private static byte[] notFoundPage() {
         try (var in = GlobalExceptionHandler.class.getResourceAsStream("/static/error/404.html")) {
             return in == null ? null : in.readAllBytes();
@@ -55,6 +59,7 @@ public class GlobalExceptionHandler {
             return ResponseEntity.status(er.getStatusCode()).body(Map.of("error", "Solicitud no válida"));
         }
         log.error("Error no controlado", e);
+        alerter.alert(req.getMethod(), req.getRequestURI(), e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error", "Error interno del servidor"));
     }
 }

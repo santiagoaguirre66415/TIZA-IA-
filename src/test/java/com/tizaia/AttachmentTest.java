@@ -205,4 +205,17 @@ class AttachmentTest extends ApiTestBase {
         mvc.perform(post("/api/consultas").header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"prompt\":\"muchos\",\"attachmentIds\":[" + ids + "]}")).andExpect(status().isBadRequest());
     }
+
+    @Test
+    void unArchivoConLaFirmaEicarSeRechazaYNoSeGuarda() throws Exception {
+        String token = userWithPlan();
+        Long before = jdbc.queryForObject("SELECT COUNT(*) FROM attachments", Long.class);
+        String eicar = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
+        byte[] data = new byte[PNG.length + eicar.length()];
+        System.arraycopy(PNG, 0, data, 0, PNG.length);
+        System.arraycopy(eicar.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1), 0, data, PNG.length, eicar.length());
+        upload(token, "inofensivo.png", data).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("virus")));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM attachments", Long.class)).isEqualTo(before);
+    }
 }

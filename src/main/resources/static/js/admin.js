@@ -166,17 +166,70 @@ document.getElementById("btn-rotate").addEventListener("click", async () => {
   if (!confirm("Se volverán a cifrar los datos antiguos con la clave actual. Es seguro y se puede repetir. ¿Continuar?")) return;
   try { await api("/api/admin/cifrado/rotar", { method: "POST" }); toast("Migración iniciada"); loadCrypto(); } catch (e) { toast(e.message); }
 });
+async function loadUsage() {
+  const u = await api("/api/admin/uso");
+  const set = (id, t) => { document.getElementById(id).textContent = t; };
+  set("u-queries", String(u.queriesLast30Days));
+  set("u-active", String(u.activeUsersLast30Days));
+  set("u-total", String(u.usersTotal));
+  const plans = Object.entries(u.activePlans);
+  set("u-plans", plans.length ? plans.map(([n, c]) => `${n}: ${c}`).join(" · ") : "Ninguno");
+  const rated = u.helpful + u.notHelpful;
+  set("u-fb", rated ? `${u.helpful} me sirvió · ${u.notHelpful} no me sirvió (${Math.round((u.helpful / rated) * 100)} % positivas)` : "Sin valoraciones todavía");
+  const body = document.getElementById("u-days");
+  body.innerHTML = "";
+  const max = Math.max(1, ...u.daily.map((d) => d.count));
+  for (const d of u.daily) {
+    const tr = document.createElement("tr");
+    const bar = document.createElement("div");
+    bar.className = "usage-bar"; bar.style.width = Math.round((d.count / max) * 100) + "%";
+    const td = document.createElement("td"); td.append(bar);
+    tr.append(cell(d.date), cell(String(d.count)), td);
+    body.append(tr);
+  }
+}
+/* ---------- Usuarios: búsqueda y "mostrar más" ---------- */
+const PAGE = 25;
+let usersAll = [], adminId = null, shown = PAGE;
+function renderUsers() {
+  const q = document.getElementById("user-filter").value.trim().toLowerCase();
+  const list = q ? usersAll.filter((u) => [u.name, u.institution, u.email].some((v) => (v || "").toLowerCase().includes(q))) : usersAll;
+  tbody.innerHTML = "";
+  list.slice(0, shown).forEach((u) => tbody.append(row(u, adminId)));
+  document.getElementById("user-count").textContent = list.length === 0 ? "Ningún usuario coincide." : `Mostrando ${Math.min(shown, list.length)} de ${list.length}`;
+  document.getElementById("users-more").hidden = list.length <= shown;
+}
+document.getElementById("user-filter").addEventListener("input", () => { shown = PAGE; renderUsers(); });
+document.getElementById("users-more").addEventListener("click", () => { shown += PAGE; renderUsers(); });
+let idxTimer = null;
+async function loadIndex() {
+  const st = await api("/api/admin/conocimiento/indexado");
+  document.getElementById("idx-tools").hidden = !st.enabled;
+  if (!st.enabled) return;
+  document.getElementById("idx-status").textContent = st.running ? "Indexando…"
+    : `Búsqueda por significado (${st.model}): ${st.indexed} de ${st.total} fragmentos indexados.`;
+  document.getElementById("btn-index").disabled = st.running;
+  clearTimeout(idxTimer);
+  if (st.running) idxTimer = setTimeout(() => loadIndex().catch(() => {}), 2000);
+}
+document.getElementById("btn-index").addEventListener("click", async () => {
+  try { await api("/api/admin/conocimiento/indexar", { method: "POST" }); toast("Indexación iniciada"); setTimeout(() => loadIndex().catch(() => {}), 500); } catch (e) { toast(e.message); }
+});
 async function load() {
   const me = await api("/api/me");
   const [users, events, plans, kb] = await Promise.all([api("/api/admin/usuarios"), api("/api/admin/auditoria"),
     api("/api/admin/planes"), api("/api/admin/conocimiento")]);
   loadCrypto().catch(() => {});
+  loadUsage().catch(() => {});
+  loadIndex().catch(() => {});
   kbBody.innerHTML = "";
   kb.forEach((k) => kbBody.append(kbRow(k)));
   plansBody.innerHTML = "";
   plans.forEach((p) => plansBody.append(planRow(p)));
-  tbody.innerHTML = "";
-  users.forEach((u) => tbody.append(row(u, me.id)));
+  usersAll = users;
+  adminId = me.id;
+  shown = PAGE;
+  renderUsers();
   auditBody.innerHTML = "";
   for (const e of events) {
     const tr = document.createElement("tr");

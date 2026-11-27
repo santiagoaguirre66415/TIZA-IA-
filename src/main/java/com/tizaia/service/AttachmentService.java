@@ -50,12 +50,14 @@ public class AttachmentService {
     private final CryptoService crypto;
     private final long maxBytes;
     private final long maxUserBytes;
+    private final com.tizaia.security.AntivirusService antivirus;
     private final int maxUnattached;
 
-    public AttachmentService(AttachmentRepository repo, UserRepository users, CryptoService crypto,
+    public AttachmentService(AttachmentRepository repo, UserRepository users, CryptoService crypto, com.tizaia.security.AntivirusService antivirus,
                              @Value("${tiza.attachments.max-bytes:5000000}") long maxBytes,
                              @Value("${tiza.attachments.max-user-bytes:50000000}") long maxUserBytes,
                              @Value("${tiza.attachments.max-unattached:10}") int maxUnattached) {
+        this.antivirus = antivirus;
         this.repo = repo;
         this.users = users;
         this.crypto = crypto;
@@ -71,6 +73,7 @@ public class AttachmentService {
         if (data == null || data.length == 0) throw new ApiException(400, "El archivo está vacío");
         if (data.length > maxBytes) throw new ApiException(413, "El archivo supera el máximo de " + (maxBytes / 1_000_000) + " MB");
 
+        antivirus.scan(data);
         String mime = detectMime(data);
         if (mime == null) throw new ApiException(400, "Solo se aceptan archivos PDF, PNG o JPG");
         if (mime.equals("application/pdf")) validatePdf(data);

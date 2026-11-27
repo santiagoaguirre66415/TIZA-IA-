@@ -1,4 +1,4 @@
-import { api, restoreSession, logout, toast, fmtDate, fmtDateTime, fmtCop } from "/js/api.js";
+import { api, session, restoreSession, logout, toast, fmtDate, fmtDateTime, fmtCop, downloadFile } from "/js/api.js";
 
 const $ = (id) => document.getElementById(id);
 const STATUS = { PAID: "Pagado", PENDING: "Pendiente", DECLINED: "Rechazado" };
@@ -9,7 +9,9 @@ function renderSubscription(sub) {
   const u = sub.user;
   $("plan-title").textContent = u.planActive ? u.planLabel : "Sin plan activo";
   $("plan-meta").textContent = u.planActive
-    ? `Vence el ${fmtDate(u.planExpiresAt)}. No se renueva solo.`
+    ? (new Date(u.planExpiresAt) < new Date()
+        ? `Venció el ${fmtDate(u.planExpiresAt)}. Estás en periodo de gracia: renueva para no perder el acceso.`
+        : `Vence el ${fmtDate(u.planExpiresAt)}. No se renueva solo.`)
     : "Elige un plan para empezar a consultar.";
   $("btn-renew").textContent = u.planActive ? "Renovar o cambiar de plan" : "Elegir un plan";
 
@@ -30,6 +32,14 @@ function renderSubscription(sub) {
     const tr = document.createElement("tr");
     tr.append(cell(fmtDateTime(p.paidAt || p.createdAt)), cell(p.planLabel), cell(fmtCop(p.amountCop)),
       cell(STATUS[p.status] || p.status), cell(p.reference));
+    const td = document.createElement("td");
+    if (p.status === "PAID") {
+      const a = document.createElement("a");
+      a.className = "btn small outline"; a.href = `/comprobante.html#ref=${encodeURIComponent(p.reference)}`; a.textContent = "Comprobante";
+      a.setAttribute("aria-label", `Comprobante del pago ${p.reference}`);
+      td.append(a);
+    }
+    tr.append(td);
     body.append(tr);
   }
 }
@@ -156,7 +166,7 @@ async function loadSessions() {
     const btn = document.createElement("button");
     btn.type = "button"; btn.className = "btn small outline";
     btn.textContent = s.current ? "Cerrar sesión" : "Cerrar";
-    btn.setAttribute("aria-label", `${s.current ? "Cerrar esta sesión" : "Cerrar la sesión de"} ${s.device}`);
+    btn.setAttribute("aria-label", s.current ? `Cerrar sesión en ${s.device} (esta sesión)` : `Cerrar la sesión de ${s.device}`); // el nombre accesible contiene el texto visible
     btn.addEventListener("click", async () => {
       if (s.current) return logout();
       try { await api(`/api/auth/sessions/${encodeURIComponent(s.id)}`, { method: "DELETE" }); toast("Sesión cerrada"); loadSessions(); }
@@ -171,6 +181,28 @@ $("btn-close-others").addEventListener("click", async () => {
   try { const r = await api("/api/auth/sessions", { method: "DELETE" }); toast(`Se cerraron ${r.closed} sesión(es)`); loadSessions(); }
   catch (e) { toast(e.message); }
 });
+/* ---------- Descargar mis datos (derecho de acceso) ---------- */
+$("btn-export").addEventListener("click", async () => {
+  try { await downloadFile("/api/me/exportar", "tiza-mis-datos.json"); toast("Descarga lista"); } catch (e) { toast(e.message); }
+});
+
+/* ---------- Eliminar cuenta (exigido por las tiendas de apps) ---------- */
+$("btn-delete").addEventListener("click", () => {
+  $("del-form").reset();
+  $("del-msg").textContent = "";
+  $("del-code-row").hidden = !tfaOn;
+  $("del-dialog").showModal();
+});
+$("del-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("del-msg");
+  msg.className = "msg"; msg.textContent = "";
+  try {
+    await api("/api/me", { method: "DELETE", body: { password: $("del-password").value, code: $("del-code").value, confirm: $("del-confirm").value } });
+    session.clearLocal();
+    location.href = "/?cuenta=eliminada";
+  } catch (err) { msg.className = "msg error"; msg.textContent = err.message; }
+});
 document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
 
 (async () => {
@@ -182,3 +214,42 @@ document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListen
   await loadSessions();
   $("btn-renew").addEventListener("click", () => openPlans(sub.user).catch((e) => toast(e.message)));
 })().catch((e) => toast(e.message));
+
+/* ---------- Avisos en este dispositivo (Web Push) ---------- */
+(async () => {
+  const card = $("push-card");
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return; // el navegador no los admite: la tarjeta no aparece
+  let cfg;
+  try { cfg = await api("/api/push/config"); } catch { return; }
+  if (!cfg.enabled) return;
+  card.hidden = false;
+  const reg = await navigator.serviceWorker.ready.catch(() => null);
+  if (!reg) { card.hidden = true; return; }
+  const key = Uint8Array.from(atob(cfg.publicKey.replace(/-/g, "+").replace(/_/g, "/")), (ch) => ch.charCodeAt(0));
+  const render = async () => {
+    const sub = await reg.pushManager.getSubscription();
+    $("push-pill").textContent = sub ? "Activados" : "Desactivados";
+    $("push-pill").classList.toggle("on", !!sub);
+    $("btn-push").textContent = sub ? "Desactivar avisos" : "Activar avisos";
+    if (Notification.permission === "denied") { $("push-help").textContent = "Bloqueaste las notificaciones de este sitio en el navegador. Permítelas en la configuración del sitio para activarlas aquí."; $("btn-push").disabled = true; }
+  };
+  $("btn-push").addEventListener("click", async () => {
+    $("btn-push").disabled = true;
+    try {
+      const existing = await reg.pushManager.getSubscription();
+      if (existing) {
+        await api("/api/push/suscribir", { method: "DELETE", body: { endpoint: existing.endpoint } });
+        await existing.unsubscribe();
+        toast("Avisos desactivados en este dispositivo");
+      } else {
+        if (await Notification.requestPermission() !== "granted") { toast("No diste permiso para las notificaciones."); return; }
+        const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+        const j = sub.toJSON();
+        await api("/api/push/suscribir", { method: "POST", body: { endpoint: j.endpoint, keys: { p256dh: j.keys.p256dh, auth: j.keys.auth } } });
+        toast("Avisos activados en este dispositivo");
+      }
+    } catch (e) { toast(e.message || "No se pudo cambiar la configuración de avisos."); }
+    finally { $("btn-push").disabled = Notification.permission === "denied"; await render(); }
+  });
+  await render();
+})();

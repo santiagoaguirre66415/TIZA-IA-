@@ -150,3 +150,41 @@ fetch("/api/auth/oidc/status").then((r) => (r.ok ? r.json() : null)).then((s) =>
     msg.textContent = e === "cancelado" ? "Se canceló el inicio de sesión con el proveedor." : e;
   }
 }
+// Mostrar u ocultar la contraseña (evita errores al escribirla, sobre todo en el teléfono)
+for (const id of ["login-password", "reg-password"]) {
+  const input = $(id);
+  const wrap = document.createElement("div");
+  wrap.className = "pw-field";
+  input.replaceWith(wrap);
+  const toggle = document.createElement("button");
+  toggle.type = "button"; toggle.className = "pw-toggle"; toggle.textContent = "Mostrar";
+  toggle.setAttribute("aria-pressed", "false"); toggle.setAttribute("aria-label", "Mostrar la contraseña");
+  toggle.addEventListener("click", () => {
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    toggle.textContent = show ? "Ocultar" : "Mostrar";
+    toggle.setAttribute("aria-pressed", String(show));
+    toggle.setAttribute("aria-label", show ? "Ocultar la contraseña" : "Mostrar la contraseña");
+  });
+  wrap.append(input, toggle);
+}
+
+// Indicador de fortaleza al crear la cuenta: orienta, no reemplaza las reglas del servidor
+{
+  const help = $("pwd-help");
+  const meter = document.createElement("p");
+  meter.className = "pw-meter"; meter.setAttribute("role", "status");
+  help.after(meter);
+  $("reg-password").addEventListener("input", () => {
+    const v = $("reg-password").value;
+    if (!v) { meter.textContent = ""; meter.dataset.level = ""; return; }
+    let score = 0;
+    if (v.length >= 10) score++;
+    if (v.length >= 14) score++;
+    if (/[A-Za-zÁÉÍÓÚáéíóúñÑ]/.test(v) && /\d/.test(v)) score++;
+    if (/[^A-Za-z0-9ÁÉÍÓÚáéíóúñÑ]/.test(v)) score++;
+    const level = v.length < 10 ? 0 : score >= 3 ? 2 : 1;
+    meter.dataset.level = String(level);
+    meter.textContent = ["Muy corta: usa al menos 10 caracteres.", "Aceptable. Añade más letras, números o símbolos.", "Contraseña fuerte."][level];
+  });
+}

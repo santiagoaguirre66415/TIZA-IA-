@@ -146,7 +146,7 @@ public class AuthService {
         u.setLockedUntil(null);
         users.save(u);
         audit.record(u.getId(), "LOGIN_OK", null, ip);
-        return new LoginResult(open(u, userAgent, ip), null);
+        return new LoginResult(open(u, userAgent, ip, true), null);
     }
 
     /**
@@ -192,7 +192,7 @@ public class AuthService {
         }
         users.save(u);
         audit.record(u.getId(), "LOGIN_OIDC_OK", null, ip);
-        return new LoginResult(open(u, userAgent, ip), null);
+        return new LoginResult(open(u, userAgent, ip, true), null);
     }
     /** Segundo paso del login: canjea el desafío con un código TOTP o de recuperación. */
     public Session verifyTwoFactor(TwoFactorVerifyRequest req, String ip, String userAgent) {
@@ -209,7 +209,7 @@ public class AuthService {
         fresh.setLockedUntil(null);
         users.save(fresh);
         audit.record(userId, "LOGIN_OK_2FA", null, ip);
-        return open(fresh, userAgent, ip);
+        return open(fresh, userAgent, ip, true);
     }
 
     /** Rota el refresh token y emite un nuevo access token (en la misma sesión). */
@@ -274,7 +274,16 @@ public class AuthService {
         users.save(u);
     }
 
-    private Session open(AppUser u, String userAgent, String ip) {
+    private Session open(AppUser u, String userAgent, String ip) { return open(u, userAgent, ip, false); }
+
+    /** Con {@code alert}, avisa por correo si el acceso viene de un dispositivo y una IP que la cuenta no tenía abiertos. */
+    private Session open(AppUser u, String userAgent, String ip, boolean alert) {
+        if (alert) {
+            String device = DeviceNames.describe(userAgent);
+            List<RefreshTokenService.SessionInfo> existing = refresh.list(u.getId());
+            boolean known = existing.stream().anyMatch(s -> device.equals(DeviceNames.describe(s.userAgent())) && java.util.Objects.equals(ip, s.ip()));
+            if (!existing.isEmpty() && !known) mailer.sendLoginAlert(u, device, ip);
+        }
         RefreshTokenService.Started s = refresh.start(u.getId(), userAgent, ip);
         return new Session(new AuthResponse(jwt.issue(u, s.familyId()), view(u)), s.raw());
     }

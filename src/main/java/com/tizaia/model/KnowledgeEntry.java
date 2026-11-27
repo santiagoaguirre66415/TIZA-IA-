@@ -59,4 +59,14 @@ public class KnowledgeEntry {
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
     public Instant getCreatedAt() { return createdAt; }
+
+    /** Vector de significado (base64 de float32 normalizado) y el modelo que lo generó; nulos si no se ha indexado. */
+    @Column(columnDefinition = "TEXT")
+    private String embedding;
+    @Column(length = 100)
+    private String embeddingModel;
+
+    public String getEmbedding() { return embedding; }
+    public String getEmbeddingModel() { return embeddingModel; }
+    public void setEmbedding(String embedding, String model) { this.embedding = embedding; this.embeddingModel = model; }
 }

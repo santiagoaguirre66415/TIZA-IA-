@@ -16,7 +16,8 @@ import org.springframework.web.client.RestClientResponseException;
 
 /** Cliente REST de Google AI Studio (Gemini) – RF-02. Nunca registra el contenido de los prompts. */
 @Component
-public class GeminiClient {
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "tiza.ai.provider", havingValue = "gemini", matchIfMissing = true)
+public class GeminiClient implements AiClient {
 
     /** Un turno de la conversación. role: "user" o "model". */
     public record Turn(String role, String text) {}
@@ -42,6 +43,7 @@ public class GeminiClient {
         this.model = model;
     }
 
+    @Override
     public String generate(String systemInstruction, List<Turn> turns) {
         if (apiKey == null || apiKey.isBlank()) {
             throw new ApiException(503, "El servicio de IA no está configurado (falta GEMINI_API_KEY).");
@@ -80,6 +82,7 @@ public class GeminiClient {
      * Igual que {@link #generate} pero entrega la respuesta por trozos a medida que Gemini la produce
      * (streamGenerateContent con SSE). Devuelve el texto completo para poder guardarlo.
      */
+    @Override
     public String stream(String systemInstruction, List<Turn> turns, java.util.function.Consumer<String> onChunk) {
         if (apiKey == null || apiKey.isBlank()) {
             throw new ApiException(503, "El servicio de IA no está configurado (falta GEMINI_API_KEY).");

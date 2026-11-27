@@ -101,7 +101,7 @@ public class AppUser {
     public void setTermsAcceptedAt(Instant termsAcceptedAt) { this.termsAcceptedAt = termsAcceptedAt; }
 
     public boolean planActive() {
-        return plan != null && !plan.isNone() && planExpiresAt != null && planExpiresAt.isAfter(Instant.now());
+        return plan != null && !plan.isNone() && planExpiresAt != null && planExpiresAt.plus(GRACE).isAfter(Instant.now());
     }
 
     public Long getId() { return id; }
@@ -130,4 +130,17 @@ public class AppUser {
     public Instant getPlanExpiresAt() { return planExpiresAt; }
     public void setPlanExpiresAt(Instant planExpiresAt) { this.planExpiresAt = planExpiresAt; }
     public Instant getCreatedAt() { return createdAt; }
+
+    /** Días de gracia tras el vencimiento durante los que el plan sigue activo (se configura al arrancar: tiza.billing.grace-days). */
+    private static volatile java.time.Duration GRACE = java.time.Duration.ZERO;
+    public static void setGrace(java.time.Duration grace) { GRACE = grace; }
+
+    /** Vencido pero todavía dentro del periodo de gracia. */
+    public boolean inGrace() { return planExpiresAt != null && !planExpiresAt.isAfter(Instant.now()) && planActive(); }
+
+    /** Vencimiento para el que ya se envió el aviso previo (evita repetirlo). */
+    @Column
+    private Instant expiryNoticeFor;
+    public Instant getExpiryNoticeFor() { return expiryNoticeFor; }
+    public void setExpiryNoticeFor(Instant expiryNoticeFor) { this.expiryNoticeFor = expiryNoticeFor; }
 }

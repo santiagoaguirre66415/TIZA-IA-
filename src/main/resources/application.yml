@@ -61,6 +61,33 @@ management:
 tiza:
   public-url: ${TIZA_PUBLIC_URL:http://localhost:8080}
   # OAuth 2.0 / OpenID Connect (Auth0 u otro proveedor). Sin emisor y client-id el boton no aparece.
+  billing:
+    grace-days: ${TIZA_GRACE_DAYS:3}        # dias de acceso tras vencer el plan
+    reminder-days: ${TIZA_REMINDER_DAYS:3}  # aviso por correo X dias antes de vencer
+  admin-recovery:
+    reset-2fa: ${TIZA_ADMIN_RESET_2FA:false}   # true = en el proximo arranque se quita la 2FA del administrador (retirar luego)
+  antivirus:
+    host: ${TIZA_CLAMAV_HOST:}          # servidor ClamAV (clamd); vacio = solo se rechaza la firma de prueba EICAR
+    port: ${TIZA_CLAMAV_PORT:3310}
+    fail-open: ${TIZA_CLAMAV_FAIL_OPEN:false}   # true = aceptar archivos si ClamAV no responde
+  alerts:
+    webhook-url: ${TIZA_ALERT_WEBHOOK_URL:}   # webhook de Slack/Discord/Teams para avisar de errores 500
+  push:
+    vapid-public: ${TIZA_VAPID_PUBLIC:}     # claves VAPID: scripts/generar-vapid.ps1 (vacio = sin notificaciones push)
+    vapid-private: ${TIZA_VAPID_PRIVATE:}
+    subject: ${TIZA_VAPID_SUBJECT:mailto:soporte@example.com}
+  rag:
+    embeddings: ${TIZA_RAG_EMBEDDINGS:false}        # true = busqueda por significado (usa el proveedor de IA configurado)
+    embedding-model: ${TIZA_RAG_EMBEDDING_MODEL:}   # vacio = gemini-embedding-001 / text-embedding-3-small / nomic-embed-text
+    min-similarity: ${TIZA_RAG_MIN_SIMILARITY:0.55}
+  rate-limit:
+    store: ${TIZA_RATE_LIMIT_STORE:db}            # db = compartido entre replicas; memory = una sola instancia
+  # Versiones minimas de las apps nativas (vacio = sin exigencia) y enlaces a las tiendas
+  app:
+    android-min: ${TIZA_APP_ANDROID_MIN:}
+    ios-min: ${TIZA_APP_IOS_MIN:}
+    android-url: ${TIZA_APP_ANDROID_URL:}
+    ios-url: ${TIZA_APP_IOS_URL:}
   oidc:
     issuer: ${TIZA_OIDC_ISSUER:}
     client-id: ${TIZA_OIDC_CLIENT_ID:}
@@ -74,6 +101,12 @@ tiza:
     master-key: ${TIZA_ENC_KEY:}         # Base64 de 32 bytes. Si se omite se genera uno local en ./data (solo dev)
     key-id: ${TIZA_ENC_KEY_ID:1}         # identificador de la clave actual; sube a 2, 3... al rotar (ver docs/ROTACION_CLAVE.md)
     previous-keys: ${TIZA_ENC_PREVIOUS_KEYS:}   # claves viejas aún necesarias para leer datos: id:base64,id:base64
+  ai:
+    provider: ${TIZA_AI_PROVIDER:gemini}   # gemini (Google AI Studio) | openai | ollama (gratis, en tu propio servidor)
+  openai:               # solo si provider = openai u ollama (mismo protocolo)
+    api-key: ${TIZA_OPENAI_API_KEY:}      # OpenAI; Ollama no necesita clave
+    model: ${TIZA_OPENAI_MODEL:}          # por defecto gpt-4o-mini (openai) o llama3.1 (ollama)
+    base-url: ${TIZA_OPENAI_BASE_URL:}   # por defecto api.openai.com u http://localhost:11434 (ollama)
   gemini:
     api-key: ${GEMINI_API_KEY:}          # Google AI Studio
     model: ${GEMINI_MODEL:gemini-2.5-flash}

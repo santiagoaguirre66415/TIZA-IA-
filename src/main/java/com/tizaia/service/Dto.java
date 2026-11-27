@@ -39,6 +39,8 @@ public final class Dto {
 
     public record TwoFactorEnableRequest(@NotBlank @Size(max = 40) String code) {}
 
+    /** Eliminar la cuenta: la contraseña (si la cuenta tiene), el código 2FA (si la tiene activa) y escribir ELIMINAR. */
+    public record DeleteAccountRequest(@Size(max = 200) String password, @Size(max = 40) String code, @NotBlank @Size(max = 20) String confirm) {}
     public record TwoFactorDisableRequest(@NotBlank @Size(max = 200) String password, @NotBlank @Size(max = 40) String code) {}
 
     public record TwoFactorSetupView(String secret, String otpauthUrl, String qr) {}
@@ -83,13 +85,26 @@ public final class Dto {
             @NotBlank(message = "Indica el tipo de documento") @Size(max = 120) String tipo,
             @NotBlank(message = "Describe los hechos del caso") @Size(max = 8000) String hechos) {}
 
-    public record AskResponse(Long conversationId, String title, String answer, Long messageId) {}
+    public record AskResponse(Long conversationId, String title, String answer, Long messageId, List<String> sources) {}
 
     public record ConversationSummary(Long id, String title, Instant updatedAt) {}
 
-    public record MessageView(Long id, String author, String text, Instant createdAt, List<AttachmentView> attachments) {}
+    public record MessageView(Long id, String author, String text, Instant createdAt, List<AttachmentView> attachments,
+                              List<String> sources, Integer feedback) {}
+
+    public record RenameRequest(@NotBlank(message = "Escribe un nombre para el caso") @Size(max = 120, message = "El nombre es demasiado largo (máx. 120 caracteres)") String title) {}
+
+    public record RatingRequest(@jakarta.validation.constraints.Min(-1) @jakarta.validation.constraints.Max(1) int value) {}
+
+    public record DayCount(String date, long count) {}
+
+    /** Resumen de uso para el administrador (sin contenido de consultas). */
+    public record UsageView(List<DayCount> daily, long queriesLast30Days, long activeUsersLast30Days, long usersTotal,
+                            long helpful, long notHelpful, java.util.Map<String, Long> activePlans) {}
 
     public record ConversationDetail(Long id, String title, List<MessageView> messages) {}
+
+
 
     public record PlanView(String plan, String label, long priceCop, boolean rag, int quota) {}
 

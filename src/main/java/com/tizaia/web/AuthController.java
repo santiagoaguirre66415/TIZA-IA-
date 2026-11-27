@@ -34,13 +34,17 @@ public class AuthController {
 
     private final AuthService auth;
     private final TwoFactorService twoFactor;
+    private final com.tizaia.service.AccountDeletionService deletion;
+    private final com.tizaia.service.DataExportService dataExport;
     private final RateLimiter limiter;
     private final RefreshTokenService refresh;
     private final boolean secureCookie;
 
-    public AuthController(AuthService auth, TwoFactorService twoFactor, RateLimiter limiter, RefreshTokenService refresh,
+    public AuthController(AuthService auth, TwoFactorService twoFactor, com.tizaia.service.AccountDeletionService deletion, com.tizaia.service.DataExportService dataExport, RateLimiter limiter, RefreshTokenService refresh,
                           @Value("${tiza.public-url}") String publicUrl) {
         this.twoFactor = twoFactor;
+        this.deletion = deletion;
+        this.dataExport = dataExport;
         this.auth = auth;
         this.limiter = limiter;
         this.refresh = refresh;
@@ -160,6 +164,22 @@ public class AuthController {
                                                       @Valid @RequestBody ChangePasswordRequest req, HttpServletRequest http) {
         limiter.check("pwd:" + user.id(), 5, Duration.ofMinutes(10));
         return withCookie(HttpStatus.OK, auth.changePassword(user.id(), req, ip(http), ua(http)));
+    }
+
+    /** Elimina la cuenta y todo su contenido (ver AccountDeletionService). Cierra también la cookie de sesión. */
+    @DeleteMapping("/me")
+    public ResponseEntity<Void> deleteAccount(@AuthenticationPrincipal AuthUser user,
+                                              @Valid @RequestBody DeleteAccountRequest req, HttpServletRequest http) {
+        limiter.check("delete-account:" + user.id(), 5, Duration.ofMinutes(10));
+        deletion.delete(user.id(), req, ip(http));
+        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, build("", Duration.ZERO).toString()).build();
+    }
+
+    /** Descarga de todos los datos del titular (derecho de acceso). */
+    @GetMapping("/me/exportar")
+    public ResponseEntity<byte[]> exportData(@AuthenticationPrincipal AuthUser user, HttpServletRequest http) {
+        limiter.check("export:" + user.id(), 3, Duration.ofMinutes(10));
+        return Requests.download("application/json", "tiza-mis-datos.json", dataExport.export(user.id(), ip(http)));
     }
 
     @GetMapping("/me")

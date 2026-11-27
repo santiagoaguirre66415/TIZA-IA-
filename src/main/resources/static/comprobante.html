@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comprobante de pago – Tiza.ia</title>
+  <meta name="theme-color" content="#0f3d2e">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" href="/img/icono.png">
+  <link rel="stylesheet" href="/css/tiza.css">
+</head>
+<body>
+  <header class="topbar no-print">
+    <a class="brand" href="/app.html"><img src="/img/icono.png" alt=""> Tiza IA</a>
+    <span class="spacer"></span>
+    <a class="btn small outline" href="/cuenta.html">Volver a mi suscripción</a>
+  </header>
+  <main class="page">
+    <h1>Comprobante de pago</h1>
+    <p id="state" class="sub" role="status">Cargando…</p>
+    <section id="receipt" class="sub-card" hidden aria-labelledby="rc-title">
+      <h2 id="rc-title">Tiza IA</h2>
+      <dl class="kv">
+        <dt>Cliente</dt><dd id="rc-name"></dd>
+        <dt>Institución</dt><dd id="rc-inst"></dd>
+        <dt>Correo</dt><dd id="rc-email"></dd>
+        <dt>Concepto</dt><dd id="rc-plan"></dd>
+        <dt>Valor</dt><dd id="rc-amount"></dd>
+        <dt>Fecha de pago</dt><dd id="rc-date"></dd>
+        <dt>Referencia</dt><dd id="rc-ref"></dd>
+      </dl>
+      <p class="hint">Este documento es un comprobante de pago. No es una factura electrónica. Si necesitas factura, solicítala al correo de contacto de la institución que presta el servicio indicando esta referencia.</p>
+      <button id="rc-print" class="btn no-print" type="button">Imprimir o guardar como PDF</button>
+    </section>
+  </main>
+  <script type="module" src="/js/comprobante.js"></script>
+</body>
+</html>

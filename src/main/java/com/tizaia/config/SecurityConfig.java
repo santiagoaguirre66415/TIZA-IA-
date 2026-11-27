@@ -42,7 +42,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout",
                         "/api/auth/forgot", "/api/auth/reset", "/api/auth/verify", "/api/auth/2fa/verify").permitAll()
                 .requestMatchers("/api/auth/oidc/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/planes").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/planes", "/api/app/version").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/pagos/wompi/webhook").permitAll() // firma verificada en el controlador
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                 .requestMatchers("/actuator/**").denyAll()

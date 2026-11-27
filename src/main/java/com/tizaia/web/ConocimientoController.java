@@ -28,6 +28,15 @@ public class ConocimientoController {
     @GetMapping
     public List<KnowledgeView> listar() { return knowledge.list(); }
 
+    /** Estado de la búsqueda por significado (cuántos fragmentos ya tienen vector). */
+    @GetMapping("/indexado")
+    public KnowledgeService.IndexStatus indexado() { return knowledge.indexStatus(); }
+
+    /** Calcula en segundo plano el vector de los fragmentos pendientes. */
+    @PostMapping("/indexar")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void indexar() { new Thread(knowledge::reindexNow, "reindex-knowledge").start(); }
+
     @GetMapping("/{id}")
     public KnowledgeDetail detalle(@PathVariable Long id) { return knowledge.get(id); }
 

@@ -81,7 +81,7 @@ function attachmentList(files) {
 }
 
 /** Copiar y descargar (PDF / Word) una respuesta de la IA. */
-function messageActions(id, text) {
+function messageActions(id, text, feedback = null) {
   const box = document.createElement("div");
   box.className = "msg-actions";
   const mk = (label, fn) => {
@@ -91,8 +91,38 @@ function messageActions(id, text) {
     box.append(b);
   };
   mk("Copiar", async () => { await navigator.clipboard.writeText(text); toast("Copiado al portapapeles"); });
+  if (navigator.share || window.Capacitor?.Plugins?.Share) {
+    // Hoja nativa de compartir (WhatsApp, correo...). En la app móvil usa el plugin de Capacitor; en el navegador, la API web.
+    mk("Compartir", async () => {
+      const cap = window.Capacitor?.Plugins?.Share;
+      if (cap) await cap.share({ title: "Tiza IA", text, dialogTitle: "Compartir respuesta" });
+      else await navigator.share({ title: "Tiza IA", text });
+    });
+  }
   mk("Descargar PDF", () => downloadFile(`/api/mensajes/${id}/exportar?formato=pdf`, "tiza-ia.pdf"));
   mk("Descargar Word", () => downloadFile(`/api/mensajes/${id}/exportar?formato=docx`, "tiza-ia.docx"));
+  // Valoración: ayuda a saber qué respuestas fallan. Volver a pulsar el mismo botón la quita.
+  const group = document.createElement("span");
+  group.className = "fb"; group.setAttribute("role", "group"); group.setAttribute("aria-label", "¿Te sirvió esta respuesta?");
+  let value = feedback;
+  const fbBtns = [[1, "Me sirvió"], [-1, "No me sirvió"]].map(([v, label]) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn small outline"; b.textContent = label;
+    b.setAttribute("aria-pressed", String(value === v));
+    b.addEventListener("click", async () => {
+      const next = value === v ? 0 : v;
+      try {
+        await api(`/api/mensajes/${id}/valoracion`, { method: "POST", body: { value: next } });
+        value = next || null;
+        fbBtns.forEach((x) => x.setAttribute("aria-pressed", String(value === Number(x.dataset.v))));
+        toast(next === 0 ? "Valoración quitada" : "Gracias por tu valoración");
+      } catch (e) { toast(e.message); }
+    });
+    b.dataset.v = String(v);
+    group.append(b);
+    return b;
+  });
+  box.append(group);
   return box;
 }
 
@@ -117,7 +147,27 @@ function addMessage(kind, text, extra = "", meta = {}) {
   who.textContent = kind === "user" ? "Tú: " : "Tiza IA: ";
   bubble.prepend(who);
   if (kind === "user" && meta.attachments?.length) bubble.append(attachmentList(meta.attachments));
-  if (kind === "model" && meta.id && !extra) bubble.append(messageActions(meta.id, text));
+  if (kind === "user" && !extra) {
+    const edit = document.createElement("button");
+    edit.type = "button"; edit.className = "link-btn edit-q"; edit.textContent = "Editar y reenviar";
+    edit.addEventListener("click", () => { $("prompt").value = text; autosize(); $("prompt").focus(); toast("Edita tu pregunta y envíala: se agrega al mismo caso."); });
+    bubble.append(edit);
+  }
+  if (kind === "model" && meta.sources?.length) {
+    const src = document.createElement("div");
+    src.className = "sources";
+    const h = document.createElement("strong"); h.textContent = "Fuentes consultadas";
+    const ul = document.createElement("ul");
+    for (const s of meta.sources) { const li = document.createElement("li"); li.textContent = s; ul.append(li); }
+    src.append(h, ul);
+    bubble.append(src);
+  }
+  if (kind === "model" && meta.id && !extra) {
+    const note = document.createElement("p");
+    note.className = "answer-note";
+    note.textContent = "Orientación general: no reemplaza la asesoría de un abogado. Verifica las normas citadas en la fuente oficial.";
+    bubble.append(note, messageActions(meta.id, text, meta.feedback ?? null));
+  }
   row.append(bubble);
   $("thread").append(row);
   $("messages").scrollTop = $("messages").scrollHeight;
@@ -163,12 +213,37 @@ function resetChat() {
   markCurrent();
 }
 
+/* ---------- Primeros pasos ---------- */
+let historyCount = 0;
+function renderOnboarding() {
+  const box = $("onboarding");
+  if (!box || !me) return;
+  const verified = me.emailVerified, hasPlan = me.planActive;
+  box.hidden = verified && hasPlan;
+  const set = (id, state) => {
+    const li = $(id);
+    li.classList.toggle("done", state === "done");
+    li.classList.toggle("current", state === "current");
+    if (state === "current") li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+  };
+  set("ob-verify", verified ? "done" : "current");
+  set("ob-plan", hasPlan ? "done" : verified ? "current" : "todo");
+  set("ob-ask", historyCount > 0 ? "done" : verified && hasPlan ? "current" : "todo");
+  $("btn-resend").hidden = verified;
+  $("ob-plans").hidden = hasPlan;
+  $("ob-plans").disabled = !verified;
+  $("ob-plan-hint").textContent = hasPlan ? "Tu plan está activo."
+    : verified ? "Cada plan dura 30 días. El pago se hace en la pasarela segura del proveedor."
+    : "Primero verifica tu correo para poder pagar.";
+}
+$("ob-plans").addEventListener("click", () => openPlans());
+
 /* ---------- Usuario y plan ---------- */
 function renderUser() {
   const badge = $("plan-badge");
   const left = me.quota - me.used;
   if (me.planActive) {
-    badge.textContent = `${me.planLabel} · ${me.used}/${me.quota} consultas · vence ${fmtDate(me.planExpiresAt)}`;
+    badge.textContent = `${me.planLabel} · ${me.used}/${me.quota} consultas · ${new Date(me.planExpiresAt) < new Date() ? "venció" : "vence"} ${fmtDate(me.planExpiresAt)}`;
     badge.classList.add("active");
   } else {
     badge.textContent = "Sin plan activo";
@@ -176,21 +251,36 @@ function renderUser() {
   }
   // Aviso: sin plan, cupo agotado o quedan pocas consultas (10 % o menos).
   let text = "";
-  if (!me.planActive) text = "Necesitas un plan activo para realizar consultas.";
+  if (!me.planActive) text = ""; // lo explica el recorrido de primeros pasos
+  else if (new Date(me.planExpiresAt) < new Date()) text = `Tu plan venció el ${fmtDate(me.planExpiresAt)}. Estás en periodo de gracia: renueva para no perder el acceso.`;
   else if (left <= 0) text = "Agotaste las consultas de tu plan en este periodo. Renueva para seguir consultando.";
   else if (left <= Math.ceil(me.quota * 0.1)) text = `Te quedan ${left} ${left === 1 ? "consulta" : "consultas"} en este periodo.`;
   $("banner-text").textContent = text;
   $("banner").hidden = !text;
-  $("verify-banner").hidden = me.emailVerified;
+  renderOnboarding();
   $("link-admin").hidden = me.role !== "ADMIN";
+  $("btn-plans").textContent = me.planActive ? "Planes" : "Elegir plan";
 }
 
 /* ---------- Historial ---------- */
+function applyHistoryFilter() {
+  const q = $("history-filter").value.trim().toLowerCase();
+  let visible = 0;
+  document.querySelectorAll("#history li").forEach((li) => {
+    const show = !q || li.querySelector(".open").textContent.toLowerCase().includes(q);
+    li.hidden = !show;
+    if (show) visible++;
+  });
+  $("history-nomatch").hidden = !q || visible > 0;
+}
+$("history-filter").addEventListener("input", applyHistoryFilter);
 async function loadHistory() {
   const items = await api("/api/conversaciones");
   const ul = $("history");
   ul.innerHTML = "";
   $("history-empty").hidden = items.length > 0;
+  historyCount = items.length;
+  renderOnboarding();
   for (const c of items) {
     const li = document.createElement("li");
     const open = document.createElement("button");
@@ -201,14 +291,25 @@ async function loadHistory() {
     del.className = "del"; del.type = "button";
     del.setAttribute("aria-label", "Eliminar conversación");
     del.innerHTML = ICON.trash;
+    const ren = document.createElement("button");
+    ren.className = "ren"; ren.type = "button";
+    ren.setAttribute("aria-label", `Renombrar la conversación «${c.title}»`);
+    ren.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>';
+    ren.addEventListener("click", async () => {
+      const name = prompt("Nuevo nombre del caso", c.title);
+      if (name === null || !name.trim() || name.trim() === c.title) return;
+      try { await api(`/api/conversaciones/${c.id}`, { method: "PUT", body: { title: name.trim() } }); toast("Caso renombrado"); loadHistory(); }
+      catch (e) { toast(e.message); }
+    });
     del.addEventListener("click", async () => {
       if (!confirm("¿Eliminar esta conversación? No se puede deshacer.")) return;
       await api(`/api/conversaciones/${c.id}`, { method: "DELETE" });
       if (currentId === c.id) resetChat();
       loadHistory();
     });
-    li.append(open, del);
+    li.append(open, ren, del);
     ul.append(li);
+    applyHistoryFilter();
   }
   markCurrent();
 }
@@ -224,9 +325,63 @@ async function openConversation(id) {
     const conv = await api(`/api/conversaciones/${id}`);
     currentId = conv.id;
     clearThread();
-    conv.messages.forEach((m) => addMessage(m.author === "USER" ? "user" : "model", m.text, "", { id: m.id, attachments: m.attachments }));
+    conv.messages.forEach((m) => addMessage(m.author === "USER" ? "user" : "model", m.text, "", { id: m.id, attachments: m.attachments, sources: m.sources, feedback: m.feedback }));
     markCurrent();
+    markRegenerate();
   } catch (e) { toast(e.message); }
+}
+
+/* ---------- Regenerar la última respuesta ---------- */
+/** Solo la última respuesta del caso abierto se puede regenerar: el botón se mueve a ella. */
+function markRegenerate() {
+  document.querySelectorAll("#thread .regen").forEach((b) => b.remove());
+  if (!currentId) return;
+  const rows = [...document.querySelectorAll("#thread .row")];
+  const last = rows[rows.length - 1];
+  const actions = last && last.classList.contains("model") ? last.querySelector(".msg-actions") : null;
+  if (!actions) return;
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "btn small outline regen"; b.textContent = "Regenerar";
+  b.title = "Vuelve a generar esta respuesta. Cuenta como una consulta.";
+  b.addEventListener("click", regenerate);
+  actions.prepend(b);
+}
+async function regenerate() {
+  if (!currentId || $("send").disabled) return;
+  const rows = [...document.querySelectorAll("#thread .row.model")];
+  rows[rows.length - 1]?.remove();
+  $("send").disabled = true;
+  const controller = new AbortController();
+  $("stop").hidden = false;
+  $("stop").onclick = () => controller.abort();
+  const pending = addMessage("model", "", "thinking");
+  let row = null, bubble = null, acc = "", scheduled = false;
+  const paint = () => { scheduled = false; bubble.innerHTML = md(acc); $("messages").scrollTop = $("messages").scrollHeight; };
+  $("messages").setAttribute("aria-busy", "true");
+  try {
+    await apiStream(`/api/conversaciones/${currentId}/regenerar/stream`, {}, (name, data) => {
+      if (name === "chunk") {
+        if (!row) { pending.remove(); row = addMessage("model", "", "streaming"); bubble = row.querySelector(".bubble"); }
+        acc += data.t;
+        if (!scheduled) { scheduled = true; requestAnimationFrame(paint); }
+      } else if (name === "done") {
+        me.used += 1;
+        renderUser();
+      } else if (name === "error") {
+        const err = new Error(data.error); err.status = data.status; throw err;
+      }
+    }, controller.signal);
+    await openConversation(currentId); // se vuelve a dibujar el caso: la respuesta nueva reemplazó a la vieja
+  } catch (err) {
+    pending.remove(); row?.remove();
+    if (err.name === "AbortError") toast("Detuviste la regeneración: se conserva la respuesta anterior.");
+    else { toast(err.message); if (err.status === 402) { api("/api/me").then((u) => { me = u; renderUser(); }).catch(() => {}); openPlans(); } }
+    await openConversation(currentId); // se restaura la respuesta anterior
+  } finally {
+    $("stop").hidden = true;
+    $("messages").removeAttribute("aria-busy");
+    $("send").disabled = false;
+  }
 }
 
 /* ---------- Consultas ---------- */
@@ -266,9 +421,8 @@ function renderChips() {
 }
 
 $("btn-attach").addEventListener("click", () => $("file").click());
-$("file").addEventListener("change", async () => {
-  const file = $("file").files[0];
-  $("file").value = "";
+$("file").addEventListener("change", () => { const f = $("file").files[0]; $("file").value = ""; uploadFile(f); });
+async function uploadFile(file) {
   if (!file) return;
   if (attached.length >= MAX_FILES) return toast(`Puedes adjuntar hasta ${MAX_FILES} archivos por consulta.`);
   if (file.size > MAX_BYTES) return toast("El archivo supera el máximo de 5 MB.");
@@ -281,7 +435,12 @@ $("file").addEventListener("change", async () => {
     renderChips();
   } catch (e) { toast(e.message); }
   $("btn-attach").disabled = false;
-});
+}
+// Arrastrar y soltar un archivo sobre la caja de consulta
+const composerBox = $("composer");
+for (const ev of ["dragenter", "dragover"]) composerBox.addEventListener(ev, (e) => { if (e.dataTransfer?.types?.includes("Files")) { e.preventDefault(); composerBox.classList.add("dragging"); } });
+for (const ev of ["dragleave", "drop"]) composerBox.addEventListener(ev, () => composerBox.classList.remove("dragging"));
+composerBox.addEventListener("drop", (e) => { e.preventDefault(); uploadFile(e.dataTransfer.files[0]); });
 
 $("composer").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -290,6 +449,9 @@ $("composer").addEventListener("submit", async (e) => {
   $("prompt").value = "";
   autosize();
   $("send").disabled = true;
+  const controller = new AbortController();
+  $("stop").hidden = false;
+  $("stop").onclick = () => controller.abort();
   const files = attached.slice();
   addMessage("user", text, "", { attachments: files });
   const pending = addMessage("model", "", "thinking");
@@ -310,30 +472,40 @@ $("composer").addEventListener("submit", async (e) => {
       } else if (name === "done") {
         pending.remove();
         row?.remove();
-        addMessage("model", data.answer, "", { id: data.messageId }); // versión final, con sus botones de copiar y descargar
+        addMessage("model", data.answer, "", { id: data.messageId, sources: data.sources }); // versión final, con sus botones de copiar y descargar
         attached.length = 0;
         renderChips();
         currentId = data.conversationId;
         me.used += 1;
         renderUser();
         loadHistory();
+        markRegenerate();
       } else if (name === "error") {
         const err = new Error(data.error);
         err.status = data.status;
         throw err;
       }
-    });
+    }, controller.signal);
   } catch (err) {
     pending.remove();
     row?.remove(); // se descarta la respuesta a medias: no se guardó ni se cobró
-    addMessage("model", err.message, "error");
+    if (err.name === "AbortError") {
+      $("prompt").value = text; autosize(); // la pregunta vuelve a la caja para editarla o reenviarla
+      addMessage("model", "Detuviste la respuesta. Si no llegó a completarse, no se descuenta de tu cupo. Tu pregunta quedó en la caja por si quieres editarla.", "error");
+    } else addMessage("model", err.message, "error");
     if (err.status === 402) { api("/api/me").then((u) => { me = u; renderUser(); }).catch(() => {}); openPlans(); }
   } finally {
+    $("stop").hidden = true;
     $("messages").removeAttribute("aria-busy");
     $("send").disabled = false;
     $("prompt").focus();
   }
 });$("btn-new").addEventListener("click", resetChat);
+$("messages").addEventListener("scroll", () => {
+  const m = $("messages");
+  $("to-bottom").hidden = m.scrollHeight - m.scrollTop - m.clientHeight < 240;
+});
+$("to-bottom").addEventListener("click", () => { $("messages").scrollTo({ top: $("messages").scrollHeight, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); });
 
 /* ---------- Planes y pagos ---------- */
 async function openPlans() {
@@ -342,12 +514,12 @@ async function openPlans() {
   box.innerHTML = "";
   for (const p of plans) {
     const features = p.rag
-      ? [`${p.quota} consultas o documentos al mes`, "Base de conocimiento jurídica anonimizada (RAG)", "Generación de resoluciones y documentos"]
+      ? [`${p.quota} consultas o documentos al mes`, "Normativa colombiana como respaldo de cada respuesta, con sus fuentes", "Generación de resoluciones y documentos"]
       : [`${p.quota} consultas al mes`, "Historial cifrado de tus casos", "Contexto propio por cada caso"];
     const card = document.createElement("article");
     card.className = "plan" + (p.rag ? " featured" : "");
     card.innerHTML =
-      (p.rag ? '<span class="tag">Incluye RAG</span>' : '<span class="tag soft">Esencial</span>') +
+      (p.rag ? '<span class="tag">Normativa y documentos</span>' : '<span class="tag soft">Esencial</span>') +
       `<h3>${escapeHtml(p.label)}</h3>` +
       `<p class="price">${fmtCop(p.priceCop)}<small> / mes</small></p>` +
       `<ul>${features.map((f) => `<li>${ICON.check}<span>${f}</span></li>`).join("")}</ul>`;
@@ -474,6 +646,11 @@ async function init() {
   if (txId || pago) history.replaceState(null, "", "/app.html");
 
   renderUser();
+  api("/api/normativa/estado").then((n) => {
+    $("normativa-estado").textContent = n.fragmentos > 0
+      ? ` Base de normativa del Plan Avanzado: ${n.fragmentos} fragmentos, actualizada el ${fmtDate(n.actualizadoEn)}.`
+      : " La base de normativa del Plan Avanzado aún no tiene contenido cargado.";
+  }).catch(() => {});
   resetChat();
   await loadHistory();
 }

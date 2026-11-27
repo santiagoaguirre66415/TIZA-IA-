@@ -67,8 +67,8 @@ export async function api(path, { method = "GET", body } = {}) {
  * admite GET y no puede enviar el token. Llama a onEvent(nombre, datos) por cada evento; si el servidor responde con un
  * error HTTP normal (402, 404...) lanza un Error con .status antes de empezar.
  */
-export async function apiStream(path, body, onEvent) {
-  const res = await authed(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+export async function apiStream(path, body, onEvent, signal) {
+  const res = await authed(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
   if (!res.ok) {
     const data = await res.json().catch(() => null);
     const err = new Error((data && data.error) || "Error " + res.status);

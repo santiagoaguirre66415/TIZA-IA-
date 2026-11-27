@@ -55,7 +55,23 @@ public class ConsultaController {
     @PostMapping("/consultas/stream")
     public ResponseEntity<StreamingResponseBody> stream(@AuthenticationPrincipal AuthUser user, @Valid @RequestBody AskRequest req) {
         limiter.check("ask:" + user.id(), 20, Duration.ofMinutes(1));
-        ConsultaService.Ticket ticket = consultas.begin(user.id(), req.conversationId(), req.prompt(), req.attachmentIds());
+        return sseResponse(consultas.begin(user.id(), req.conversationId(), req.prompt(), req.attachmentIds()));
+    }
+
+    /** Regenera la última respuesta de un caso (reemplaza a la anterior) por streaming. */
+    @PostMapping("/conversaciones/{id}/regenerar/stream")
+    public ResponseEntity<StreamingResponseBody> regenerateStream(@AuthenticationPrincipal AuthUser user, @PathVariable Long id) {
+        limiter.check("ask:" + user.id(), 20, Duration.ofMinutes(1));
+        return sseResponse(consultas.beginRegenerate(user.id(), id));
+    }
+
+    @PostMapping("/conversaciones/{id}/regenerar")
+    public AskResponse regenerate(@AuthenticationPrincipal AuthUser user, @PathVariable Long id) {
+        limiter.check("ask:" + user.id(), 20, Duration.ofMinutes(1));
+        return consultas.complete(consultas.beginRegenerate(user.id(), id), null);
+    }
+
+    private ResponseEntity<StreamingResponseBody> sseResponse(ConsultaService.Ticket ticket) {
         StreamingResponseBody body = out -> {
             try {
                 AskResponse done = consultas.complete(ticket, chunk -> sse(out, "chunk", Map.of("t", chunk)));
@@ -106,6 +122,18 @@ public class ConsultaController {
     @DeleteMapping("/conversaciones/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@AuthenticationPrincipal AuthUser user, @PathVariable Long id) { consultas.delete(user.id(), id); }
+
+    @PutMapping("/conversaciones/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void rename(@AuthenticationPrincipal AuthUser user, @PathVariable Long id, @Valid @RequestBody RenameRequest req) {
+        consultas.rename(user.id(), id, req.title());
+    }
+
+    @PostMapping("/mensajes/{id}/valoracion")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void rate(@AuthenticationPrincipal AuthUser user, @PathVariable Long id, @Valid @RequestBody RatingRequest req) {
+        consultas.rate(user.id(), id, req.value());
+    }
 
     @GetMapping("/mensajes/{id}/exportar")
     public ResponseEntity<byte[]> exportar(@AuthenticationPrincipal AuthUser user, @PathVariable Long id,
