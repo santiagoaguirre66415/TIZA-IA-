@@ -43,11 +43,17 @@ Implementado en `security/OidcService` y `web/OidcController`. Funciona con **Au
 
 **En Auth0** (cuenta gratuita): *Applications → Create Application → Regular Web Application*. En *Settings* añade en
 **Allowed Callback URLs** `https://TU-DOMINIO/api/auth/oidc/callback` (en local, `http://localhost:8080/api/auth/oidc/callback`).
-Sin emisor y Client ID el botón no aparece y todo sigue funcionando con el login propio.
+Puedes comprobar el tenant antes de arrancar con `scripts/verificar-configuracion.ps1 -EnvFile .env -ComprobarAuth0` (lee el descubrimiento público; no usa secretos). Sin emisor y Client ID el botón no aparece y todo sigue funcionando con el login propio.
 
 **Pruebas:** `OidcTest` levanta un proveedor simulado (descubrimiento, JWKS, canje y `id_token` firmado con RSA) y comprueba
 alta, vinculación, correo sin verificar, `state` y `nonce` ajenos, PKCE y firma falsa. **Falta probarlo contra un tenant
 real de Auth0**: requiere tus credenciales.
+
+## Recuperar a un administrador sin 2FA
+Si un administrador pierde su teléfono y sus códigos, quien controla el servidor define `TIZA_ADMIN_RESET_2FA=true` y reinicia: se quita la 2FA de la cuenta del administrador y queda registrado como `ADMIN_2FA_RESET_BY_OPERATOR`. **Quita la variable después** y vuelve a activar la 2FA en `/cuenta.html`.
+
+## Alertas de acceso
+Cuando alguien inicia sesión desde un dispositivo y una IP que la cuenta no tenía abiertos, se envía un correo con el dispositivo, la IP y la hora, y el enlace para cambiar la contraseña y cerrar sesiones.
 
 ## Limitaciones conocidas
 - Un administrador que pierda a la vez su teléfono y sus códigos de recuperación debe recuperarse por la base de datos

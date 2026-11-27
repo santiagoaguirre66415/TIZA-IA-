@@ -1,8 +1,8 @@
 # Desplegar Tiza IA en Railway (paso a paso)
 
 Todo lo que se puede preparar desde el código ya está: `Dockerfile`, `railway.json` (health check), migraciones
-automáticas y arranque seguro en producción. Lo que sigue necesita **tus cuentas** (GitHub, Railway, correo, Wompi,
-Google AI), por eso lo haces tú. Los comandos son para PowerShell.
+automáticas y arranque seguro en producción. Lo que sigue necesita las **cuentas del cliente** (GitHub, Railway, correo, Wompi,
+Google AI), por eso las crea el cliente y da acceso al desarrollador (ver `ENTREGA_CLIENTE.md`). Los comandos son para PowerShell.
 
 ## 1. Subir el código a GitHub
 El repositorio no tiene remoto todavía. Crea un repositorio **privado** en GitHub y:
@@ -42,6 +42,7 @@ Genera los secretos **una sola vez** y guárdalos en un gestor de contraseñas:
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Google AI Studio |
 | `TIZA_WOMPI_*`, `TIZA_WOMPI_API_URL` | ver `WOMPI.md` (empieza con sandbox) |
 | `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` | tu proveedor de correo (abajo) |
+| `TIZA_OIDC_ISSUER`, `TIZA_OIDC_CLIENT_ID`, `TIZA_OIDC_CLIENT_SECRET` | (opcional) "Continuar con Auth0"; ver `AUTENTICACION.md`. En Auth0 registra `https://tu-dominio/api/auth/oidc/callback` |
 | `TIZA_MAIL_FROM` | `Tiza IA <no-reply@tu-dominio>` (dominio verificado en el proveedor) |
 
 `${{Postgres.PGHOST}}` es la sintaxis de Railway para referenciar variables de otro servicio; ajusta `Postgres` al nombre de tu base.
@@ -54,14 +55,17 @@ Si falta cualquier secreto, el correo o la contraseña de administrador, **la ap
 - Verifica tu dominio (SPF/DKIM) en el proveedor; si no, los correos caen en spam. Confirma los datos actuales en su documentación.
 
 ## 4. Primer arranque
-Mira los *Deploy Logs*: debe aparecer Flyway aplicando V1 a V6 y luego `Started TizaIaApplication`. El health check
+Mira los *Deploy Logs*: debe aparecer Flyway aplicando V1 a V8 y luego `Started TizaIaApplication`. El health check
 (`/actuator/health`) lo configura `railway.json`.
 
 Comprobaciones al terminar:
 1. `https://tu-dominio/actuator/health` → `{"status":"UP"}`.
 2. La landing carga y `/acceso.html` permite crear una cuenta; llega el correo de verificación.
-3. Entra como administrador → *Base de conocimiento*: **carga normativa real** (en producción empieza vacía a propósito).
-4. Prueba un pago en sandbox (ver `WOMPI.md`).
+3. Entra como administrador. **En producción el panel exige la verificación en dos pasos:** la primera vez verás un aviso; ve a `/cuenta.html`, activa la verificación (app autenticadora), guarda los códigos de recuperación y vuelve al panel.
+4. En *Base de conocimiento* **carga normativa real** (en producción empieza vacía a propósito). Hay guía y borradores en `docs/normativa/`.
+5. Prueba un pago en sandbox (ver `WOMPI.md`).
+
+Antes de desplegar puedes validar tu configuración con `scripts/verificar-configuracion.ps1` (ver su ayuda al inicio del archivo).
 
 ## 5. PostgreSQL: versión y copias de seguridad
 - Las pruebas automáticas usan PostgreSQL 14 embebido. Railway ofrece versiones más nuevas: en el primer arranque
@@ -75,4 +79,6 @@ Comprobaciones al terminar:
 - [ ] Confirmar las condiciones de uso de datos de tu plan de Google AI (el plan gratuito puede usar los datos para mejorar sus productos).
 - [ ] Wompi en producción con sus llaves y URL de eventos propias.
 - [ ] Probar recuperar contraseña y la verificación de correo con tu proveedor real.
+- [ ] Guardar `TIZA_ENC_KEY` y, si rotas, `TIZA_ENC_PREVIOUS_KEYS` en un gestor de contraseñas (`ROTACION_CLAVE.md`).
+- [ ] Activar la verificación en dos pasos del administrador y guardar sus códigos de recuperación.
 - [ ] Monitoreo básico (por ejemplo UptimeRobot sobre `/actuator/health`).

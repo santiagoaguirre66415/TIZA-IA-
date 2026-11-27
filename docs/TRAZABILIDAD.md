@@ -3,7 +3,7 @@
 Relaciona cada requisito del documento del proyecto con su implementación y con la evidencia que lo comprueba.
 **Estado:** ✅ cumple · 🟡 cumple en parte (se explica) · ⬜ no se hizo (se explica).
 
-- **Pruebas automáticas:** 197 en total (`mvn test`). Las suites de integración se ejecutan dos veces: contra H2 y contra
+- **Pruebas automáticas:** 246 en total (más 31 pruebas de extremo a extremo en navegador, `docs/PRUEBAS_E2E.md`) (`mvn test`). Las suites de integración se ejecutan dos veces: contra H2 y contra
   un PostgreSQL 14 real embebido (clases `*PostgresTest`). `PostgresUpgradeTest` comprueba la actualización desde una base del prototipo.
 - **Pruebas manuales / Postman:** `docs/postman/` (colección con aserciones) y recorridos en el navegador.
 
@@ -25,7 +25,7 @@ Relaciona cada requisito del documento del proyecto con su implementación y con
 | Req. | Estado | Implementación | Evidencia |
 |---|---|---|---|
 | **RF-01** Vista con prompt y botón de envío | ✅ | `static/app.html`, `js/app.js` (composer) | Recorrido en navegador |
-| **RF-02** POST a API REST de IA y mostrar la respuesta | 🟡 | `ai/GeminiClient` (POST a `generativelanguage.googleapis.com`), `ConsultaController.ask`; respuesta renderizada con Markdown seguro en `app.js` | `ApiFlowTest` (con IA simulada) y un servidor de IA local en el navegador. **La llamada real a Gemini requiere tu clave:** se valida con la carpeta 0 de Postman. |
+| **RF-02** POST a API REST de IA y mostrar la respuesta | 🟡 | `ai/AiClient` con tres proveedores (`GeminiClient`, y `OpenAiCompatibleClient` para OpenAI y Ollama; `docs/IA.md`), `ConsultaController.ask`; respuesta renderizada con Markdown seguro en `app.js` | `ApiFlowTest` y `OllamaProviderTest` (con IA simulada) y un servidor de IA local en el navegador. **La llamada real a Gemini requiere tu clave:** se valida con la carpeta 0 de Postman. |
 | **RF-03** Contexto individual por consulta | ✅ | `ConsultaService.answer` reenvía hasta 20 mensajes del caso | `PlanQuotaTest.laConversacionReenviaElContextoDelCasoYOtraConversacionNo` |
 | **RF-04** Guardar, listar y ver historial | ✅ | `ConsultaController` (`/api/conversaciones`) | `ApiFlowTest.flujoCompleto…` |
 | **RF-05** Documentos con RAG (Plan Avanzado) | 🟡 | `DocumentoService`, `KnowledgeService` (BM25), importación y administración en `/admin.html`, exportación a PDF/Word | `KnowledgeExportTest`, `ApiFlowTest` (Básico recibe 403). **El contenido jurídico lo carga y revisa el administrador:** en producción la base empieza vacía. La búsqueda es léxica (BM25), no por embeddings. |
@@ -49,7 +49,7 @@ Relaciona cada requisito del documento del proyecto con su implementación y con
 | **RNF-04** Aislamiento entre usuarios y datos de menores | ✅ | Toda consulta filtra por propietario; adjuntos y pagos igual; ocultamiento de correos/números antes de enviar a la IA (`ai/Anonymizer`) | `ApiFlowTest`, `AttachmentTest`, `PlanQuotaTest` |
 | **RNF-05** API REST en JSON | ✅ | `web/*Controller` | Colección de Postman (36 peticiones verificadas contra la app) |
 | **RNF-06** MVC y sin código espagueti | ✅ | Capas `model` / `repository` (un archivo por interfaz) / `service` / `web` (un controlador por área); DTO agrupados en `service/Dto.java`; sin microservicios innecesarios | Estructura del código |
-| **RNF-07** Costo cero en herramientas | 🟡 | Librerías gratuitas: Spring Boot, Flyway Community, jjwt, PDFBox (Apache 2.0), OpenPDF, Jakarta Mail, H2/PostgreSQL. **Matices:** el plan gratuito de Google AI tiene límites y condiciones de datos; Wompi cobra comisión por transacción; el alojamiento en Railway no es gratuito de forma indefinida. | `pom.xml` |
+| **RNF-07** Costo cero en herramientas | 🟡 | Librerías gratuitas: Spring Boot, Flyway Community, jjwt, PDFBox (Apache 2.0), OpenPDF, Jakarta Mail, H2/PostgreSQL. **Hay una ruta de costo cero para la IA:** Ollama en servidor propio (`docs/IA.md`). **Matices:** el plan gratuito de Google AI tiene límites y condiciones de datos; Wompi cobra comisión por transacción; el alojamiento en Railway no es gratuito de forma indefinida. | `pom.xml` |
 | **RNF-08** Compatibilidad JDK/framework/IDE | ✅ | JDK 21 + Spring Boot 3.5.0 + Maven, probados juntos (`mvn test`). El documento menciona Boot 4.x como ejemplo; no se usó. | `mvn test` |
 
 ## 5. Validación práctica inicial (sección 6 del documento)
@@ -60,7 +60,7 @@ Relaciona cada requisito del documento del proyecto con su implementación y con
 | Luego, seguridad y persistencia | ✅ | Capas de `security`, `service`, `repository` y migraciones |
 
 ## 6. Funciones adicionales (fuera del documento, por ser producto de mercado)
-Respuestas en tiempo real (streaming SSE, `StreamingTest`), tablas en las respuestas y en la exportación (`ExporterTablesTest`), auditoría de accesibilidad (`docs/ACCESIBILIDAD.md`), Dependabot, rotación de la clave de cifrado y verificación en dos pasos.
+Regenerar respuestas, limitador de intentos compartido entre réplicas, antivirus de adjuntos (ClamAV + EICAR), alertas de errores por webhook, notificaciones Web Push y compartir nativo, búsqueda semántica opcional (embeddings) y pruebas E2E con accesibilidad (`docs/OPERACION.md`, `docs/PRUEBAS_E2E.md`), mejoras de interfaz (botón Detener, recorrido de primeros pasos, respuestas estructuradas con fuentes y nota legal, estado de la normativa, renombrar casos, contraseña visible con indicador de fortaleza, escala de tamaño fluida, navegación y búsqueda en el admin), fuentes visibles y valoración de cada respuesta, periodo de gracia y aviso de vencimiento por correo, panel de uso para el administrador, descarga de mis datos (Ley 1581), comprobante de pago, búsqueda en el historial y alertas de acceso nuevo (`ImprovementsTest`), apps móviles Android/iOS con Capacitor y PWA (`docs/MOVILES.md`), eliminación de cuenta (`AccountDeletionTest`), versión mínima de la app nativa (`AppVersionTest`), respuestas en tiempo real (streaming SSE, `StreamingTest`), tablas en las respuestas y en la exportación (`ExporterTablesTest`), auditoría de accesibilidad (`docs/ACCESIBILIDAD.md`), Dependabot, rotación de la clave de cifrado y verificación en dos pasos.
 
 Landing pública, cupos y "Mi suscripción", verificación de correo y recuperar contraseña, adjuntos, exportación a PDF/Word,
 bitácora de seguridad, despliegue (`Dockerfile`, `railway.json`, CI) y guías (`docs/`).

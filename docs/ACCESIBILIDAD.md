@@ -68,3 +68,18 @@ Pares principales de la marca:
 2. **Zoom al 200 % y 400 %** y texto agrandado en el sistema (el diseño es responsivo, pero no se probó en cada pantalla).
 3. **Modo de alto contraste de Windows.**
 4. Revisar los **contrastes sobre degradados** con una herramienta de muestreo de píxeles.
+
+## Cobertura automática (se ejecuta en cada cambio)
+Las pruebas E2E (`docs/PRUEBAS_E2E.md`) revisan con **axe-core** (WCAG 2.1 A y AA) la landing, el acceso, términos, privacidad, recuperar contraseña, la consulta y la cuenta; el **reflujo a 320 y 640 px**; el modo de **alto contraste** (`forced-colors`) y el **movimiento reducido**. Los estilos de alto contraste están al final de `tiza.css`.
+
+## Pruebas manuales que siguen pendientes (no se pueden automatizar)
+Una revisión automática detecta ~30–40 % de los problemas. Falta que una persona haga lo siguiente y anote los hallazgos:
+1. **NVDA + Firefox/Chrome (Windows)** o **VoiceOver + Safari (Mac/iPhone)**:
+   - Registrarse, ingresar y recuperar la contraseña solo con el teclado y el lector (¿se anuncian los errores y las pestañas?).
+   - Hacer una consulta: ¿se anuncia "Analizando…", la respuesta completa al terminar (sin leer cada trozo), el botón Detener y los botones de valoración (`aria-pressed`)?
+   - Abrir y cerrar los diálogos (planes, eliminar cuenta, 2FA): el foco entra, se queda dentro y vuelve al cerrar.
+   - Recorrer las tablas (pagos, usuarios) y los menús.
+2. **Zoom real al 200 % y 400 %** en un navegador de escritorio y en un teléfono: el contenido se reorganiza y no se pierde nada.
+3. **Modo de alto contraste real de Windows** y modo oscuro del sistema.
+4. **Texto grande del sistema** (Android/iOS) en la app nativa.
+Cada hallazgo se registra con la página, el lector usado y qué se esperaba oír.

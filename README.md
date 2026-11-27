@@ -31,6 +31,15 @@ y `TIZA_ENC_KEY`.
 | `GEMINI_API_KEY` / `GEMINI_MODEL` | Google AI Studio (sin clave la IA responde 503) |
 | `TIZA_ENC_KEY_ID`, `TIZA_ENC_PREVIOUS_KEYS` | Rotación de la clave de cifrado (`docs/ROTACION_CLAVE.md`). Por defecto `1` y vacío |
 | `TIZA_OIDC_ISSUER`, `TIZA_OIDC_CLIENT_ID`, `TIZA_OIDC_CLIENT_SECRET` | OAuth 2.0 / OIDC con Auth0 (`docs/AUTENTICACION.md`). Sin ellos no aparece el botón |
+| `TIZA_APP_ANDROID_MIN`, `TIZA_APP_IOS_MIN`, `TIZA_APP_ANDROID_URL`, `TIZA_APP_IOS_URL` | Versión mínima exigida a las apps nativas y enlaces a las tiendas (`docs/MOVILES.md`) |
+| `TIZA_AI_PROVIDER`, `TIZA_OPENAI_API_KEY`, `TIZA_OPENAI_MODEL`, `TIZA_OPENAI_BASE_URL` | Proveedor de IA alternativo (`docs/IA.md`) |
+| `TIZA_GRACE_DAYS`, `TIZA_REMINDER_DAYS` | Días de acceso tras vencer el plan (3) y días de aviso por correo antes de vencer (3) |
+| `TIZA_ADMIN_RESET_2FA` | `true` + reinicio = quita la 2FA del administrador (retirar la variable después; `docs/AUTENTICACION.md`) |
+| `TIZA_RATE_LIMIT_STORE` | `db` (por defecto, compartido entre réplicas) o `memory` |
+| `TIZA_CLAMAV_HOST`, `TIZA_CLAMAV_PORT`, `TIZA_CLAMAV_FAIL_OPEN` | Antivirus ClamAV de adjuntos (`docs/OPERACION.md`) |
+| `TIZA_ALERT_WEBHOOK_URL` | Webhook (Discord/Slack/Teams) para avisar de errores 500 |
+| `TIZA_VAPID_PUBLIC`, `TIZA_VAPID_PRIVATE`, `TIZA_VAPID_SUBJECT` | Notificaciones Web Push (`scripts/generar-vapid.ps1`) |
+| `TIZA_RAG_EMBEDDINGS`, `TIZA_RAG_EMBEDDING_MODEL`, `TIZA_RAG_MIN_SIMILARITY` | Búsqueda por significado en la normativa |
 | `TIZA_REQUIRE_ADMIN_2FA` | El panel de administración exige la verificación en dos pasos (por defecto `true` en producción) |
 | `TIZA_JWT_SECRET` | Firma de JWT, >= 32 caracteres |
 | `TIZA_ENC_KEY` | Clave maestra de cifrado, Base64 de 32 bytes. **Respaldala**: sin ella no se pueden leer los datos |
@@ -96,6 +105,14 @@ Un archivo por responsabilidad: `web/` tiene un controlador por área (`AuthCont
 | `docs/AUTENTICACION.md` | Cómo está la autenticación hoy, qué falta para OAuth 2.0 y las opciones |
 | `docs/ROTACION_CLAVE.md` | Rotar la clave de cifrado sin perder datos |
 | `docs/ACCESIBILIDAD.md` | Auditoría WCAG 2.1 AA: hallazgos, correcciones y pruebas pendientes |
+| `docs/OPERACION.md` | Réplicas, antivirus (ClamAV), alertas por webhook, notificaciones Web Push y búsqueda por significado |
+| `docs/PRUEBAS_E2E.md` | Pruebas de extremo a extremo con Playwright (incluye accesibilidad) y cómo correrlas |
+| `docs/IA.md` | Proveedores de IA: Gemini, OpenAI y Ollama (local, sin costo por uso) |
+| `docs/MOVILES.md` y `mobile/` | Apps Android/iOS (Capacitor), PWA, requisitos de las tiendas y decisiones pendientes |
+| `docs/ENTREGA_CLIENTE.md` | De quién es cada cuenta, manejo de secretos y pasos de entrega |
+| `docs/DESPLIEGUE.md` y `scripts/verificar-configuracion.ps1` | Despliegue en Railway y verificador de variables de entorno |
+| `docs/normativa/` | Borradores de normativa para la base de conocimiento (requieren revisión de un abogado) |
+| `docs/MENSAJE_DOCENTE.md` | Borrador del mensaje para confirmar con el docente la base en Java |
 | `docs/WOMPI.md` | Probar Wompi en sandbox y registrar el webhook |
 | `docs/DESPLIEGUE.md` | Despliegue en Railway: variables, correo, base de datos, copias de seguridad |
 | `DESIGN.md` | Sistema de diseño (colores, tipografía, componentes) |

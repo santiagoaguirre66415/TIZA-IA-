@@ -1,0 +1,13 @@
+BORRADOR PENDIENTE DE REVISION POR UN ABOGADO. No cargar en produccion sin revision.
+Resumen orientativo preparado para la base de conocimiento de Tiza IA; no es el texto oficial. Verifica numeracion y vigencia en el Gestor Normativo de la Funcion Publica (funcionpublica.gov.co) o en la Secretaria del Senado (secretariasenado.gov.co).
+
+Proteccion de datos personales - Ley 1581 de 2012 y Decreto 1377 de 2013
+Fuente: Ley 1581 de 2012 (habeas data) y su reglamento.
+
+Principios: legalidad, finalidad, libertad (consentimiento), veracidad, transparencia, acceso y circulacion restringida, seguridad y confidencialidad.
+
+Datos de ninos, ninas y adolescentes: su tratamiento esta restringido; solo procede si responde y respeta el interes superior del menor y asegura el respeto de sus derechos fundamentales, y con autorizacion del representante legal. Los establecimientos educativos deben contar con una politica de tratamiento de datos y con autorizaciones de padres o acudientes.
+
+Para el uso de herramientas de inteligencia artificial: evita ingresar nombres, documentos de identidad, direcciones, diagnosticos u otros datos que identifiquen al menor. Describe el caso de forma anonima.
+
+Derechos del titular: conocer, actualizar, rectificar y suprimir sus datos, y revocar la autorizacion. La autoridad de control es la Superintendencia de Industria y Comercio.
