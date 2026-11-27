@@ -1,0 +1,17 @@
+{
+  "name": "Tiza.ia - Asesoría legal educativa",
+  "short_name": "Tiza.ia",
+  "description": "Orientación jurídica para rectores y directivos docentes de Colombia.",
+  "lang": "es",
+  "start_url": "/app.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4eedc",
+  "theme_color": "#0f3d2e",
+  "icons": [
+    { "src": "/img/pwa-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/img/pwa-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/img/pwa-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

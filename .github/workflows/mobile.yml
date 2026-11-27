@@ -1,0 +1,44 @@
+# Compila las apps nativas para comprobar que siguen construyendo. Manual (workflow_dispatch).
+# No firma ni publica: la firma usa los certificados y llaves del cliente (docs/MOVILES.md).
+name: Apps móviles
+on:
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: "Direccion de la web (TIZA_APP_URL)"
+        required: true
+        default: "https://CAMBIAR-DOMINIO-DEL-CLIENTE.example"
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+        working-directory: mobile
+      - run: npx cap sync android
+        working-directory: mobile
+        env: { TIZA_APP_URL: "${{ inputs.app_url }}" }
+      - run: ./gradlew assembleDebug
+        working-directory: mobile/android
+      - uses: actions/upload-artifact@v4
+        with: { name: tiza-android-debug, path: mobile/android/app/build/outputs/apk/debug/*.apk }
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: mobile
+      - run: npx cap sync ios
+        working-directory: mobile
+        env: { TIZA_APP_URL: "${{ inputs.app_url }}" }
+      - name: Compilar para el simulador (sin firma)
+        working-directory: mobile/ios/App
+        run: xcodebuild -project App.xcodeproj -scheme App -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
