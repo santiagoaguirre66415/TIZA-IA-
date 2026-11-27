@@ -1,0 +1,45 @@
+# Pruebas de extremo a extremo en un navegador real (Playwright), con una IA falsa y una base en memoria.
+# Incluye la revisión automática de accesibilidad (axe-core) y el reflujo a 320 y 640 px.
+name: E2E
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Empaquetar la aplicación (sin repetir las pruebas unitarias, que ya corren en CI)
+        run: mvn -B -q -DskipTests package
+      - name: Instalar dependencias y el navegador
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Pruebas E2E
+        working-directory: e2e
+        run: npx playwright test
+        env:
+          CI: "true"
+      - name: Guardar el reporte si algo falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-e2e
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 7
