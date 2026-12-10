@@ -6,7 +6,7 @@ RUN mvn -q -B dependency:go-offline
 COPY src ./src
 RUN mvn -q -B -DskipTests package
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:24-jre
 RUN useradd --system --uid 10001 tiza
 WORKDIR /app
 COPY --from=build /app/target/tiza-ia-*.jar app.jar
