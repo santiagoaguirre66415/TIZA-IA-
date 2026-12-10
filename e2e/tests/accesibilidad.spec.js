@@ -18,7 +18,8 @@ test.describe("páginas públicas", () => {
   for (const url of PUBLICAS) {
     test(`axe: ${url} no tiene problemas graves`, async ({ page }) => {
       await page.goto(url);
-      await page.waitForTimeout(3500); // deja terminar las animaciones del ejemplo
+      // espera a que terminen las animaciones del ejemplo: a medio aparecer el texto está transparente y el contraste no es el real
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState === "finished"), null, { timeout: 15_000 });
       expect(await graves(page)).toEqual([]);
     });
     for (const width of [320, 640]) {

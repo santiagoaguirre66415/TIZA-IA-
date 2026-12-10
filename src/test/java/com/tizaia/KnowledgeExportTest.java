@@ -10,7 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.tizaia.ai.GeminiClient;
 import com.tizaia.model.KnowledgeEntry;
-import com.tizaia.service.KnowledgeService;
+import com.tizaia.service.KnowledgeSearch;
+import com.tizaia.service.KnowledgeText;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -46,7 +47,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class KnowledgeExportTest extends ApiTestBase {
 
     @MockitoBean GeminiClient gemini;
-    @Autowired KnowledgeService knowledge;
+    @Autowired KnowledgeSearch knowledge;
 
     private static final String ANSWER = "## Resolución rectoral\n- Primer punto con **negrita**\n1. Paso uno\nTexto con & y <etiqueta> y ñandú.";
 
@@ -100,7 +101,7 @@ class KnowledgeExportTest extends ApiTestBase {
 
     @Test
     void laTokenizacionIgnoraTildesPluralesYPalabrasVacias() {
-        assertThat(KnowledgeService.tokenize("Las NORMAS y rutas de atención")).containsExactly("norma", "ruta", "atencion");
+        assertThat(KnowledgeText.tokenize("Las NORMAS y rutas de atención")).containsExactly("norma", "ruta", "atencion");
     }
 
     @Test
@@ -108,7 +109,7 @@ class KnowledgeExportTest extends ApiTestBase {
         StringBuilder sb = new StringBuilder();
         for (int i = 1; i <= 40; i++) sb.append("Artículo ").append(i).append(". Texto del artículo número ").append(i)
                 .append(" con suficiente contenido para ocupar espacio en el fragmento actual.\n\n");
-        List<String> chunks = KnowledgeService.chunk(sb.toString());
+        List<String> chunks = KnowledgeText.chunk(sb.toString());
         assertThat(chunks.size()).isGreaterThan(2);
         assertThat(chunks).allSatisfy(c -> assertThat(c.length()).isLessThanOrEqualTo(1500));
         assertThat(String.join(" ", chunks)).contains("Artículo 1.").contains("Artículo 40.");

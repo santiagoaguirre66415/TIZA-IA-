@@ -134,6 +134,7 @@ public class AppUser {
     /** Días de gracia tras el vencimiento durante los que el plan sigue activo (se configura al arrancar: tiza.billing.grace-days). */
     private static volatile java.time.Duration GRACE = java.time.Duration.ZERO;
     public static void setGrace(java.time.Duration grace) { GRACE = grace; }
+    public static java.time.Duration grace() { return GRACE; }
 
     /** Vencido pero todavía dentro del periodo de gracia. */
     public boolean inGrace() { return planExpiresAt != null && !planExpiresAt.isAfter(Instant.now()) && planActive(); }

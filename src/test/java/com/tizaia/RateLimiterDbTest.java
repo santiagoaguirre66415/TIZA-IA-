@@ -37,14 +37,16 @@ class RateLimiterDbTest {
         for (int i = 0; i < 3; i++) limiter.check(key, 3, Duration.ofMinutes(10));
         ApiException e = assertThrows(ApiException.class, () -> limiter.check(key, 3, Duration.ofMinutes(10)));
         assertThat(e.status()).isEqualTo(429);
-        Integer hits = jdbc.queryForObject("SELECT MAX(hits) FROM rate_limits WHERE bucket = ?", Integer.class, key);
+        Integer hits = jdbc.queryForObject("SELECT MAX(hits) FROM rate_limits WHERE bucket = ?", Integer.class, limiter.bucketOf(key));
+        // en la tabla no queda la clave en claro (puede ser un correo)
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM rate_limits WHERE bucket = ?", Integer.class, key)).isZero();
         assertThat(hits).isEqualTo(4);
     }
 
     @Test
     void otraInstanciaConElMismoAlmacenVeLosMismosContadores() {
         String key = "t2:" + System.nanoTime();
-        RateLimiter otra = new RateLimiter(jdbc, tm, "db"); // otra réplica de la aplicación contra la misma base
+        RateLimiter otra = new RateLimiter(jdbc, tm, "db", "una-clave-jwt-de-prueba-de-al-menos-32-caracteres"); // otra réplica con el mismo secreto
         limiter.check(key, 2, Duration.ofMinutes(10));
         otra.check(key, 2, Duration.ofMinutes(10));
         assertThrows(ApiException.class, () -> limiter.check(key, 2, Duration.ofMinutes(10)));

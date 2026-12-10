@@ -50,7 +50,9 @@ alta, vinculación, correo sin verificar, `state` y `nonce` ajenos, PKCE y firma
 real de Auth0**: requiere tus credenciales.
 
 ## Recuperar a un administrador sin 2FA
-Si un administrador pierde su teléfono y sus códigos, quien controla el servidor define `TIZA_ADMIN_RESET_2FA=true` y reinicia: se quita la 2FA de la cuenta del administrador y queda registrado como `ADMIN_2FA_RESET_BY_OPERATOR`. **Quita la variable después** y vuelve a activar la 2FA en `/cuenta.html`.
+Si un administrador pierde su teléfono y sus códigos, quien controla el servidor define `TIZA_ADMIN_RESET_2FA=true` y reinicia: se quita la 2FA de la cuenta del administrador y queda registrado como `ADMIN_2FA_RESET_BY_OPERATOR`. Esta variable se evalúa en cada arranque: retírala inmediatamente después del reinicio, confirma que el panel vuelve a exigir 2FA y actívala de nuevo en `/cuenta.html`. Mientras el panel no tenga 2FA, las operaciones administrativas deben considerarse bloqueadas.
+
+Las cuentas creadas solo con OIDC deben activar 2FA antes de solicitar la eliminación. La edad del token o de la sesión no se considera una reautenticación suficiente.
 
 ## Alertas de acceso
 Cuando alguien inicia sesión desde un dispositivo y una IP que la cuenta no tenía abiertos, se envía un correo con el dispositivo, la IP y la hora, y el enlace para cambiar la contraseña y cerrar sesiones.

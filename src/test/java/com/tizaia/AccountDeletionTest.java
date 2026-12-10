@@ -89,4 +89,16 @@ class AccountDeletionTest extends ApiTestBase {
     private record MvcResultHolder(org.springframework.test.web.servlet.MvcResult r) {
         String token(ApiTestBase t) throws Exception { return t.token(r); }
     }
+
+    @Test
+    void unaCuentaOidcSinSegundoFactorNoSePuedeEliminarConUnTokenDeAcceso() throws Exception {
+        String email = uniqueEmail();
+        String token = registerToken(email);
+        var u = users.findByEmail(email).orElseThrow();
+        u.setOidcSubject("https://tenant.auth0.com/|auth0|" + System.nanoTime()); // como una cuenta creada con Auth0
+        users.save(u);
+        // La frescura de una sesión no es prueba de identidad: un token reciente también puede ser robado.
+        assertThat(eliminar(token, "{\"confirm\":\"ELIMINAR\"}")).isEqualTo(403);
+        assertThat(users.findByEmail(email)).isPresent();
+    }
 }

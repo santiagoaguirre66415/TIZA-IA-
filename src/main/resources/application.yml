@@ -109,7 +109,8 @@ tiza:
     base-url: ${TIZA_OPENAI_BASE_URL:}   # por defecto api.openai.com u http://localhost:11434 (ollama)
   gemini:
     api-key: ${GEMINI_API_KEY:}          # Google AI Studio
-    model: ${GEMINI_MODEL:gemini-2.5-flash}
+    model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+    temperature: ${GEMINI_TEMPERATURE:0.2} # baja variación para respuestas jurídicas; rango 0-2
     base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com}   # solo se cambia para pruebas locales
   wompi:
     public-key: ${TIZA_WOMPI_PUBLIC_KEY:}            # pub_test_... / pub_prod_...

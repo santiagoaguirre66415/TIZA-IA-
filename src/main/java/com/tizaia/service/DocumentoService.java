@@ -17,9 +17,9 @@ public class DocumentoService {
             """;
 
     private final ConsultaService consultas;
-    private final KnowledgeService knowledge;
+    private final KnowledgeSearch knowledge;
 
-    public DocumentoService(ConsultaService consultas, KnowledgeService knowledge) {
+    public DocumentoService(ConsultaService consultas, KnowledgeSearch knowledge) {
         this.consultas = consultas;
         this.knowledge = knowledge;
     }

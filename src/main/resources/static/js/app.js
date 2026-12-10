@@ -3,6 +3,26 @@ import { api, apiStream, apiUpload, downloadFile, restoreSession, logout, toast,
 const $ = (id) => document.getElementById(id);
 let me = null;
 let currentId = null;
+const TEXT_SIZES = ["normal", "large", "xlarge"];
+let accessibilityPreferences = { textSize: "normal", highContrast: false };
+try {
+  const saved = JSON.parse(localStorage.getItem("tiza.accessibility.preferences.v1") || "{}");
+  accessibilityPreferences.textSize = TEXT_SIZES.includes(saved.textSize) ? saved.textSize : "normal";
+  accessibilityPreferences.highContrast = saved.highContrast === true;
+} catch { /* Si el navegador bloquea el almacenamiento, se usan los valores predeterminados. */ }
+function applyAccessibilityPreferences(save = true) {
+  document.documentElement.dataset.textSize = accessibilityPreferences.textSize;
+  document.documentElement.dataset.contrast = accessibilityPreferences.highContrast ? "high" : "normal";
+  const value = $("text-size-value");
+  if (value) value.textContent = ({ normal: "Normal", large: "Grande", xlarge: "Muy grande" })[accessibilityPreferences.textSize];
+  const contrast = $("high-contrast");
+  if (contrast) contrast.checked = accessibilityPreferences.highContrast;
+  if (save) {
+    try { localStorage.setItem("tiza.accessibility.preferences.v1", JSON.stringify(accessibilityPreferences)); }
+    catch { toast("El navegador no pudo guardar la preferencia de accesibilidad."); }
+  }
+}
+applyAccessibilityPreferences(false);
 
 const ICON = {
   trash: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
@@ -191,12 +211,12 @@ function renderHero() {
       <h2>Orientación legal para una educación más segura</h2>
       <p>Consulta sobre convivencia escolar, debido proceso, manual de convivencia y protección de menores. Cada caso conserva su propio contexto.</p>
     </section>
-    <section class="suggest">
+    ${historyCount === 0 ? `<section class="suggest">
       <h2>Prueba preguntando</h2>
       <div class="chips"></div>
-    </section>`;
+    </section>` : ""}`;
   const chips = wrap.querySelector(".chips");
-  for (const s of SUGGESTIONS) {
+  for (const s of (historyCount === 0 ? SUGGESTIONS : [])) {
     const b = document.createElement("button");
     b.type = "button"; b.className = "chip";
     b.innerHTML = ICON.chat;
@@ -218,6 +238,13 @@ let historyCount = 0;
 function renderOnboarding() {
   const box = $("onboarding");
   if (!box || !me) return;
+  if (!box.dataset.mobileInitialized) {
+    box.classList.toggle("is-expanded", !matchMedia("(max-width: 800px)").matches);
+    box.dataset.mobileInitialized = "true";
+  }
+  const onboardingExpanded = box.classList.contains("is-expanded");
+  $("ob-toggle").setAttribute("aria-expanded", String(onboardingExpanded));
+  $("ob-toggle").textContent = onboardingExpanded ? "Ocultar pasos" : "Ver los 3 pasos";
   const verified = me.emailVerified, hasPlan = me.planActive;
   box.hidden = verified && hasPlan;
   const set = (id, state) => {
@@ -237,6 +264,12 @@ function renderOnboarding() {
     : "Primero verifica tu correo para poder pagar.";
 }
 $("ob-plans").addEventListener("click", () => openPlans());
+$("ob-toggle").addEventListener("click", () => {
+  const box = $("onboarding");
+  const expanded = box.classList.toggle("is-expanded");
+  $("ob-toggle").setAttribute("aria-expanded", String(expanded));
+  $("ob-toggle").textContent = expanded ? "Ocultar pasos" : "Ver los 3 pasos";
+});
 
 /* ---------- Usuario y plan ---------- */
 function renderUser() {
@@ -259,7 +292,9 @@ function renderUser() {
   $("banner").hidden = !text;
   renderOnboarding();
   $("link-admin").hidden = me.role !== "ADMIN";
-  $("btn-plans").textContent = me.planActive ? "Planes" : "Elegir plan";
+  const planLabel = me.planActive ? "Planes" : "Elegir plan";
+  $("btn-plans-label").textContent = planLabel;
+  $("btn-plans").setAttribute("aria-label", me.planActive ? "Ver planes disponibles" : "Elegir un plan");
 }
 
 /* ---------- Historial ---------- */
@@ -281,6 +316,10 @@ async function loadHistory() {
   $("history-empty").hidden = items.length > 0;
   historyCount = items.length;
   renderOnboarding();
+  if (currentId === null) {
+    $("hero")?.remove();
+    $("thread").append(renderHero());
+  }
   for (const c of items) {
     const li = document.createElement("li");
     const open = document.createElement("button");
@@ -572,6 +611,30 @@ $("doc-form").addEventListener("submit", async (e) => {
 
 document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
 $("btn-logout").addEventListener("click", logout);
+$("btn-accessibility").addEventListener("click", () => {
+  $("account-menu").open = false;
+  applyAccessibilityPreferences(false);
+  $("accessibility-dialog").showModal();
+});
+function changeTextSize(offset) {
+  const current = TEXT_SIZES.indexOf(accessibilityPreferences.textSize);
+  accessibilityPreferences.textSize = TEXT_SIZES[Math.max(0, Math.min(TEXT_SIZES.length - 1, current + offset))];
+  applyAccessibilityPreferences();
+  $("text-smaller").disabled = accessibilityPreferences.textSize === TEXT_SIZES[0];
+  $("text-larger").disabled = accessibilityPreferences.textSize === TEXT_SIZES.at(-1);
+}
+$("text-smaller").addEventListener("click", () => changeTextSize(-1));
+$("text-larger").addEventListener("click", () => changeTextSize(1));
+$("high-contrast").addEventListener("change", (e) => {
+  accessibilityPreferences.highContrast = e.currentTarget.checked;
+  applyAccessibilityPreferences();
+});
+$("accessibility-reset").addEventListener("click", () => {
+  accessibilityPreferences = { textSize: "normal", highContrast: false };
+  applyAccessibilityPreferences();
+  changeTextSize(0);
+});
+changeTextSize(0);
 
 /* ---------- Historial como panel en móvil ---------- */
 function toggleSidebar(open) {
@@ -651,7 +714,7 @@ async function init() {
       ? ` Base de normativa del Plan Avanzado: ${n.fragmentos} fragmentos, actualizada el ${fmtDate(n.actualizadoEn)}.`
       : " La base de normativa del Plan Avanzado aún no tiene contenido cargado.";
   }).catch(() => {});
-  resetChat();
   await loadHistory();
+  resetChat();
 }
 init().catch((e) => toast(e.message));

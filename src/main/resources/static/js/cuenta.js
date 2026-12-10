@@ -213,7 +213,13 @@ document.querySelectorAll("dialog [data-close]").forEach((b) => b.addEventListen
   renderTwoFactor(sub.user.twoFactorEnabled);
   await loadSessions();
   $("btn-renew").addEventListener("click", () => openPlans(sub.user).catch((e) => toast(e.message)));
-})().catch((e) => toast(e.message));
+})().catch((e) => {
+  const title = $("plan-title");
+  if (title?.textContent === "Cargando…") title.textContent = "No se pudo cargar tu suscripción";
+  const pill = $("tfa-pill");
+  if (pill?.textContent === "Cargando…") pill.textContent = "No disponible";
+  toast(e.message || "No se pudo cargar tu cuenta. Recarga la página e inténtalo de nuevo.");
+});
 
 /* ---------- Avisos en este dispositivo (Web Push) ---------- */
 (async () => {

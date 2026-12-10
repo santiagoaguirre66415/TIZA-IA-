@@ -80,7 +80,8 @@ Subir con Xcode/Transporter a App Store Connect y enviar a revisión por TestFli
 
 ## 6. Escalar el servidor
 - Las sesiones y los datos están en PostgreSQL, así que se pueden usar varias réplicas de la app en Railway.
-- **Pendiente antes de varias réplicas:** el límite de intentos (`RateLimiter`) es **en memoria** y por instancia; con N réplicas el límite
-  efectivo se multiplica por N. Hay que moverlo a Redis o a la base de datos. Lo mismo con el bloqueo de cuentas (ese ya está en BD).
+- El límite de intentos usa la base de datos compartida por defecto (`TIZA_RATE_LIMIT_STORE=db`). Si se configura como
+  `memory`, solo es apropiado para una instancia; con varias réplicas el límite efectivo se multiplica. Si la base de datos
+  falla usando el almacén compartido, las peticiones limitadas se rechazan temporalmente en vez de pasar a contadores locales.
 - Aumenta la memoria/CPU del servicio antes de añadir réplicas; la IA externa (Gemini) es el cuello de botella real y tiene cuotas por proyecto.
 - Activa copias de seguridad y monitoreo (`DESPLIEGUE.md`).

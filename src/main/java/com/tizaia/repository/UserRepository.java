@@ -4,14 +4,23 @@ import com.tizaia.model.AppUser;
 import com.tizaia.model.Role;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 
 public interface UserRepository extends JpaRepository<AppUser, Long> {
+    @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from AppUser u where u.id = :id")
+    Optional<AppUser> findByIdForUpdate(Long id);
+
     Optional<AppUser> findByEmail(String email);
     boolean existsByEmail(String email);
     java.util.List<AppUser> findByPlanExpiresAtBetween(java.time.Instant from, java.time.Instant to);
+
+    /** Usuarios con plan activo por nombre de plan, contados en la base (mismo criterio que AppUser.planActive). */
+    @Query("select u.plan.label, count(u) from AppUser u where u.plan.code <> :none and u.planExpiresAt > :cutoff group by u.plan.label order by u.plan.label")
+    java.util.List<Object[]> activePlanCounts(String none, java.time.Instant cutoff);
 
     /**
      * Reclama el envío del aviso de vencimiento: marca el vencimiento como avisado solo si nadie lo había marcado. Devuelve 1

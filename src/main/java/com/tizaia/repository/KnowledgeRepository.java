@@ -13,4 +13,10 @@ public interface KnowledgeRepository extends JpaRepository<KnowledgeEntry, Long>
 
     @org.springframework.data.jpa.repository.Query("select max(k.createdAt) from KnowledgeEntry k where k.active = true")
     java.time.Instant lastActiveCreatedAt();
+
+    long countByEmbeddingIsNotNullAndEmbeddingModel(String embeddingModel);
+
+    /** Fragmentos sin vector o con un vector de otro modelo (hay que calcularlos de nuevo). */
+    @org.springframework.data.jpa.repository.Query("select k from KnowledgeEntry k where k.embedding is null or k.embeddingModel is null or k.embeddingModel <> :model")
+    java.util.List<com.tizaia.model.KnowledgeEntry> findPendingEmbedding(String model);
 }

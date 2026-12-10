@@ -31,6 +31,21 @@ Hoy están como borradores con campos entre corchetes y los debe completar el cl
 - **Normativa de la base de conocimiento:** la carga el administrador con los PDF oficiales (ver `docs/normativa/README.md`).
 - **Administrador inicial:** `TIZA_ADMIN_EMAIL` debe ser el correo del cliente, y la primera vez activa su verificación en dos pasos.
 
+### Inventario de tratamiento que debe validar el responsable
+Este inventario orienta la revisión legal y operativa; no sustituye la política ni determina por sí solo una base legal o un plazo de conservación.
+
+| Datos tratados | Uso o destino observado en el producto | Decisión pendiente del cliente |
+|---|---|---|
+| Nombre, correo, institución y credenciales | Cuenta, autenticación, recuperación y avisos por correo | Finalidad, avisos al titular y conservación después del cierre de cuenta |
+| Consultas, historial y adjuntos | Guardado cifrado; texto de consulta y PDF puede enviarse al proveedor de IA configurado | Qué categorías de información se permiten y cómo se informa sobre el envío a terceros |
+| IP y agente de usuario | Registro de sesiones, controles de abuso y auditoría | Retención, acceso interno y procedimiento de atención de solicitudes |
+| Identidad OIDC | Vinculación e inicio de sesión con el proveedor elegido | Conexiones habilitadas, verificaciones de correo y avisos al usuario |
+| Correo y plan contratado | Checkout y verificación del pago por Wompi; no se guardan datos de tarjeta | Retención contable, consultas del titular y acuerdos con encargados |
+| Suscripción a notificaciones | Envío de avisos Web Push al dispositivo | Plazo de conservación de suscripciones y soporte para revocarlas |
+
+Antes de publicar, documenten también los subencargados y ubicaciones de tratamiento (IA, correo, pagos, hosting y copias),
+los permisos internos, el proceso para solicitudes de acceso/eliminación y el calendario de eliminación de respaldos.
+
 ## 4. Orden recomendado
 1. El cliente crea las cuentas de la tabla (1) y entrega acceso delegado al desarrollador.
 2. Se completa `.env` en la bóveda y se valida con `scripts/verificar-configuracion.ps1 -EnvFile .env -ComprobarAuth0`.

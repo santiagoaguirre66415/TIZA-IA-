@@ -28,10 +28,12 @@ public class GeminiClient implements AiClient {
     private final RestClient http;
     private final String apiKey;
     private final String model;
+    private final double temperature;
 
     public GeminiClient(@Value("${tiza.gemini.api-key:}") String apiKey,
-                        @Value("${tiza.gemini.model:gemini-2.5-flash}") String model,
-                        @Value("${tiza.gemini.base-url:https://generativelanguage.googleapis.com}") String baseUrl) {
+                        @Value("${tiza.gemini.model:gemini-3.5-flash-lite}") String model,
+                        @Value("${tiza.gemini.base-url:https://generativelanguage.googleapis.com}") String baseUrl,
+                        @Value("${tiza.gemini.temperature:0.2}") double temperature) {
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(10));
         factory.setReadTimeout(Duration.ofSeconds(90));
@@ -41,6 +43,7 @@ public class GeminiClient implements AiClient {
                 .build();
         this.apiKey = apiKey;
         this.model = model;
+        this.temperature = Math.max(0.0, Math.min(2.0, temperature));
     }
 
     @Override
@@ -50,6 +53,7 @@ public class GeminiClient implements AiClient {
         }
         Map<String, Object> body = Map.of(
                 "system_instruction", Map.of("parts", List.of(Map.of("text", systemInstruction))),
+                "generationConfig", Map.of("temperature", temperature),
                 "contents", turns.stream()
                         .map(t -> Map.of("role", t.role(), "parts", List.of(Map.of("text", t.text()))))
                         .toList());
@@ -89,6 +93,7 @@ public class GeminiClient implements AiClient {
         }
         Map<String, Object> body = Map.of(
                 "system_instruction", Map.of("parts", List.of(Map.of("text", systemInstruction))),
+                "generationConfig", Map.of("temperature", temperature),
                 "contents", turns.stream()
                         .map(t -> Map.of("role", t.role(), "parts", List.of(Map.of("text", t.text()))))
                         .toList());

@@ -43,10 +43,11 @@ public class UsageService {
                 .map(e -> new DayCount(e.getKey().toString(), e.getValue())).toList();
 
         Map<String, Long> plans = new LinkedHashMap<>();
-        List<AppUser> all = users.findAll();
-        for (AppUser u : all) if (u.planActive()) plans.merge(u.getPlan().getLabel(), 1L, Long::sum);
+        for (Object[] row : users.activePlanCounts(com.tizaia.model.Plan.NONE, Instant.now().minus(AppUser.grace()))) {
+            plans.put((String) row[0], ((Number) row[1]).longValue());
+        }
 
-        return new UsageView(daily, times.size(), messages.distinctUsers(Author.USER, since), all.size(),
+        return new UsageView(daily, times.size(), messages.distinctUsers(Author.USER, since), users.count(),
                 messages.countByFeedback((short) 1), messages.countByFeedback((short) -1), plans);
     }
 }

@@ -70,13 +70,15 @@ class SemanticSearchTest extends ApiTestBase {
     static void props(DynamicPropertyRegistry r) { r.add("tiza.openai.base-url", () -> BASE); }
 
     @Autowired KnowledgeService knowledge;
+    @Autowired com.tizaia.service.KnowledgeSearch search;
+    @Autowired com.tizaia.service.SemanticIndexer indexer;
     @Autowired KnowledgeRepository repo;
 
     /** La indexación de un alta corre en segundo plano: se espera a que todo tenga su vector. */
     private void awaitIndexed() throws Exception {
         for (int i = 0; i < 100; i++) {
-            knowledge.reindexNow(); // si ya hay una en curso, pide otra pasada
-            var st = knowledge.indexStatus();
+            indexer.reindexNow(); // si ya hay una en curso, pide otra pasada
+            var st = indexer.indexStatus();
             if (!st.running() && st.indexed() == st.total()) return;
             Thread.sleep(50);
         }
@@ -93,7 +95,7 @@ class SemanticSearchTest extends ApiTestBase {
         add("Protocolo contra el bullying escolar", "Qué hacer cuando un estudiante hostiga de forma repetida a otro compañero del colegio.");
         add("Reglamento de la vestimenta", "Los estudiantes asisten con el uniforme de diario los días ordinarios.");
         awaitIndexed();
-        List<KnowledgeEntry> hits = knowledge.search("¿cómo actuar ante el acoso entre alumnos?", 3);
+        List<KnowledgeEntry> hits = search.search("¿cómo actuar ante el acoso entre alumnos?", 3);
         // BM25 solo no lo encontraría ("acoso" no está en el texto); el significado sí
         assertThat(hits).extracting(KnowledgeEntry::getTitle).contains("Protocolo contra el bullying escolar").doesNotContain("Reglamento de la vestimenta");
     }
@@ -105,7 +107,7 @@ class SemanticSearchTest extends ApiTestBase {
         awaitIndexed();
         FAIL = true;
         try {
-            List<KnowledgeEntry> hits = knowledge.search("acción de tutela", 3);
+            List<KnowledgeEntry> hits = search.search("acción de tutela", 3);
             assertThat(hits).extracting(KnowledgeEntry::getTitle).contains("Acción de tutela por derechos fundamentales");
         } finally { FAIL = false; }
     }

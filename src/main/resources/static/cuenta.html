@@ -6,7 +6,7 @@
   <title>Tiza.ia – Mi suscripción</title>
   <link rel="icon" type="image/svg+xml" href="/img/icono.svg">
   <link rel="icon" type="image/png" href="/img/icono.png">
-  <link rel="stylesheet" href="/css/tiza.css">
+  <link rel="stylesheet" href="/css/tiza.css?v=20261209-1">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
@@ -154,6 +154,7 @@
     <form id="del-form" novalidate>
       <label for="del-password">Contraseña <span class="hint">(déjala vacía si entras solo con Auth0)</span></label>
       <input id="del-password" type="password" autocomplete="current-password">
+      <p class="hint">Si tu cuenta usa un proveedor externo y no tiene contraseña, activa la verificación en dos pasos antes de eliminarla. Se pedirá un código vigente de tu app autenticadora.</p>
       <div id="del-code-row" hidden>
         <label for="del-code">Código de verificación en dos pasos</label>
         <input id="del-code" type="text" autocomplete="one-time-code" maxlength="20">
@@ -175,6 +176,6 @@
     <div class="dialog-actions"><button class="btn outline" type="button" data-close>Cerrar</button></div>
   </dialog>
 
-  <script type="module" src="/js/cuenta.js"></script>
+  <script type="module" src="/js/cuenta.js?v=20261209-1"></script>
 </body>
 </html>

@@ -1,5 +1,7 @@
 # Tiza.ia – Plataforma web de consultas jurídicas asistidas por IA
 
+> **¿Primera vez aquí?** Empieza por [docs/LEEME_PRIMERO.md](docs/LEEME_PRIMERO.md): qué leer según tu rol, estado del proyecto y lista antes de lanzar.
+
 Evolución del prototipo de consulta única a una plataforma multiusuario: autenticación JWT con roles,
 historial persistente y **cifrado**, consultas a Gemini con contexto por caso, planes de suscripción con
 pasarela de pagos, y una interfaz con estilo "pizarrón".
@@ -105,6 +107,9 @@ Un archivo por responsabilidad: `web/` tiene un controlador por área (`AuthCont
 | `docs/AUTENTICACION.md` | Cómo está la autenticación hoy, qué falta para OAuth 2.0 y las opciones |
 | `docs/ROTACION_CLAVE.md` | Rotar la clave de cifrado sin perder datos |
 | `docs/ACCESIBILIDAD.md` | Auditoría WCAG 2.1 AA: hallazgos, correcciones y pruebas pendientes |
+| `docs/LEEME_PRIMERO.md` | **Empieza aquí:** qué leer según tu rol, estado del proyecto y lista antes de lanzar |
+| `docs/REVISION_SEGURIDAD.md` | Revisión de seguridad de las funciones nuevas: corregido, revisado y riesgos aceptados |
+| `docs/VALIDACION_USUARIOS.md` | Guía para probar la aplicación con rectores reales |
 | `docs/OPERACION.md` | Réplicas, antivirus (ClamAV), alertas por webhook, notificaciones Web Push y búsqueda por significado |
 | `docs/PRUEBAS_E2E.md` | Pruebas de extremo a extremo con Playwright (incluye accesibilidad) y cómo correrlas |
 | `docs/IA.md` | Proveedores de IA: Gemini, OpenAI y Ollama (local, sin costo por uso) |

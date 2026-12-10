@@ -22,20 +22,24 @@ import org.springframework.web.multipart.MultipartFile;
 public class ConocimientoController {
 
     private final KnowledgeService knowledge;
+    private final com.tizaia.service.SemanticIndexer indexer;
 
-    public ConocimientoController(KnowledgeService knowledge) { this.knowledge = knowledge; }
+    public ConocimientoController(KnowledgeService knowledge, com.tizaia.service.SemanticIndexer indexer) {
+        this.knowledge = knowledge;
+        this.indexer = indexer;
+    }
 
     @GetMapping
     public List<KnowledgeView> listar() { return knowledge.list(); }
 
     /** Estado de la búsqueda por significado (cuántos fragmentos ya tienen vector). */
     @GetMapping("/indexado")
-    public KnowledgeService.IndexStatus indexado() { return knowledge.indexStatus(); }
+    public com.tizaia.service.SemanticIndexer.IndexStatus indexado() { return indexer.indexStatus(); }
 
     /** Calcula en segundo plano el vector de los fragmentos pendientes. */
     @PostMapping("/indexar")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public void indexar() { new Thread(knowledge::reindexNow, "reindex-knowledge").start(); }
+    public void indexar() { new Thread(indexer::reindexNow, "reindex-knowledge").start(); }
 
     @GetMapping("/{id}")
     public KnowledgeDetail detalle(@PathVariable Long id) { return knowledge.get(id); }

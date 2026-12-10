@@ -81,4 +81,5 @@ Antes de desplegar puedes validar tu configuración con `scripts/verificar-confi
 - [ ] Probar recuperar contraseña y la verificación de correo con tu proveedor real.
 - [ ] Guardar `TIZA_ENC_KEY` y, si rotas, `TIZA_ENC_PREVIOUS_KEYS` en un gestor de contraseñas (`ROTACION_CLAVE.md`).
 - [ ] Activar la verificación en dos pasos del administrador y guardar sus códigos de recuperación.
+- [ ] Confirmar que `TIZA_ADMIN_RESET_2FA` no está activa en producción.
 - [ ] Monitoreo básico (por ejemplo UptimeRobot sobre `/actuator/health`).

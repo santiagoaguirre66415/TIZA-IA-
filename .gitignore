@@ -19,3 +19,6 @@ e2e/.auth/
 e2e/test-results/
 e2e/playwright-report/
 e2e/data/
+
+# Artefactos de trabajo temporales de presentaciones
+.presentation-draft/

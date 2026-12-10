@@ -55,6 +55,7 @@ public class ErrorAlerter {
     public void alert(String method, String path, Throwable e) {
         if (!enabled() || !allowed(e.getClass().getName() + "@" + path)) return;
         String msg = e.getMessage() == null ? "" : e.getMessage().lines().findFirst().orElse("");
+        msg = com.tizaia.ai.Anonymizer.mask(msg); // un error de BD puede citar un correo o un documento: se oculta
         if (msg.length() > 200) msg = msg.substring(0, 200) + "…";
         String text = "[" + app + "] Error 500 en " + method + " " + path + ": " + e.getClass().getSimpleName() + (msg.isEmpty() ? "" : " – " + msg);
         executor.execute(() -> {

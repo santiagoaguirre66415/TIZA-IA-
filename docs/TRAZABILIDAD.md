@@ -3,7 +3,7 @@
 Relaciona cada requisito del documento del proyecto con su implementación y con la evidencia que lo comprueba.
 **Estado:** ✅ cumple · 🟡 cumple en parte (se explica) · ⬜ no se hizo (se explica).
 
-- **Pruebas automáticas:** 246 en total (más 31 pruebas de extremo a extremo en navegador, `docs/PRUEBAS_E2E.md`) (`mvn test`). Las suites de integración se ejecutan dos veces: contra H2 y contra
+- **Pruebas automáticas:** 261 en total (más 31 pruebas de extremo a extremo en navegador, `docs/PRUEBAS_E2E.md`) (`mvn test`). Las suites de integración se ejecutan dos veces: contra H2 y contra
   un PostgreSQL 14 real embebido (clases `*PostgresTest`). `PostgresUpgradeTest` comprueba la actualización desde una base del prototipo.
 - **Pruebas manuales / Postman:** `docs/postman/` (colección con aserciones) y recorridos en el navegador.
 

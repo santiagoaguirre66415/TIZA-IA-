@@ -2,7 +2,7 @@
    cuando hay conexión. Estrategia: red primero y, si falla, la copia guardada. La API (/api/*) NO se toca: ni se guarda
    ni se intercepta, así las consultas, la sesión y los pagos siempre van al servidor. Para forzar una actualización de
    la copia guardada, sube VERSION. */
-const VERSION = "tiza-v2";
+const VERSION = "tiza-v4";
 const SHELL = ["/offline.html", "/css/tiza.css", "/img/icono.png", "/img/pwa-192.png"];
 
 self.addEventListener("install", (e) => {
@@ -40,7 +40,7 @@ self.addEventListener("push", (e) => {
     body: d.body || "",
     icon: "/img/pwa-192.png",
     badge: "/img/pwa-192.png",
-    data: { url: typeof d.url === "string" && d.url.startsWith("/") ? d.url : "/app.html" }, // solo rutas del propio sitio
+    data: { url: typeof d.url === "string" && /^\/(?!\/)/.test(d.url) ? d.url : "/app.html" }, // solo rutas del propio sitio ("//otro" no)
   }));
 });
 

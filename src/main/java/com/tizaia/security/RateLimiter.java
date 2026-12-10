@@ -1,12 +1,17 @@
 package com.tizaia.security;
 
 import com.tizaia.web.ApiException;
+import com.tizaia.config.AppSecrets;
 import java.time.Duration;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
@@ -22,9 +27,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>Los contadores viven en la base de datos (tabla {@code rate_limits}), así que todas las instancias de la aplicación
  * cuentan juntas y se puede escalar a varias réplicas sin multiplicar el límite. Cada incremento va en su propia transacción
- * para que no se deshaga si la petición que lo causó falla. Si la base no responde, se cae a un contador en memoria de esa
- * instancia (mejor un límite imperfecto que dejar a todos sin poder entrar). Con {@code tiza.rate-limit.store=memory} se usa
- * solo la memoria (pruebas o una sola instancia).
+ * para que no se deshaga si la petición que lo causó falla. Si la base no responde, las peticiones limitadas se rechazan.
+ * Con {@code tiza.rate-limit.store=memory} se usa solo la memoria (pruebas o una sola instancia).
  */
 @Component
 public class RateLimiter {
@@ -38,9 +42,28 @@ public class RateLimiter {
     private final TransactionTemplate tx;
     private final boolean useDb;
     private final boolean postgres;
+    private final byte[] bucketKey;
 
-    public RateLimiter(JdbcTemplate jdbc, PlatformTransactionManager tm, @Value("${tiza.rate-limit.store:db}") String store) {
+    @Autowired
+    public RateLimiter(JdbcTemplate jdbc, PlatformTransactionManager tm,
+                       @Value("${tiza.rate-limit.store:db}") String store,
+                       AppSecrets secrets) {
+        this(jdbc, tm, store, secrets.jwtKey());
+    }
+
+    /** Constructor de apoyo para instancias de prueba creadas manualmente. */
+    public RateLimiter(JdbcTemplate jdbc, PlatformTransactionManager tm, String store) {
+        this(jdbc, tm, store, "test-only-rate-limit-key-not-for-production".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /** Construcción para pruebas de concurrencia que simulan otra réplica con el mismo secreto. */
+    public RateLimiter(JdbcTemplate jdbc, PlatformTransactionManager tm, String store, String jwtSecret) {
+        this(jdbc, tm, store, jwtSecret.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private RateLimiter(JdbcTemplate jdbc, PlatformTransactionManager tm, String store, byte[] bucketKey) {
         this.jdbc = jdbc;
+        this.bucketKey = bucketKey.clone();
         this.tx = new TransactionTemplate(tm);
         this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.useDb = "db".equalsIgnoreCase(store);
@@ -57,13 +80,18 @@ public class RateLimiter {
         long now = System.currentTimeMillis();
         long len = Math.max(1, period.toMillis());
         long start = now - (now % len); // ventanas alineadas: todas las instancias coinciden en dónde empieza cada una
-        int hits;
+        double hits;
         if (useDb) {
             try {
-                hits = tx.execute(s -> increment(key, start));
+                // Ventana deslizante aproximada: lo de esta ventana más lo de la anterior, ponderado por cuánto se solapa con
+                // el último periodo. Sin esto, quien reparte sus intentos justo en el cambio de ventana podría hacer casi el doble.
+                double previousWeight = (double) (len - (now - start)) / len;
+                hits = tx.execute(s -> increment(key, start) + previous(key, start - len) * previousWeight
+                        // Lee temporalmente los buckets SHA-256 anteriores al HMAC para que el despliegue no reinicie límites.
+                        + legacyCount(key, start) + legacyCount(key, start - len) * previousWeight);
             } catch (DataAccessException e) {
-                log.warn("Limitador de intentos: la base no respondió ({}); se usa el contador en memoria", e.getClass().getSimpleName());
-                hits = memory(key, now, len);
+                log.error("Limitador compartido no disponible ({}); se rechaza la petición para no debilitar el control de intentos", e.getClass().getSimpleName());
+                throw new ApiException(503, "El servicio no está disponible temporalmente. Inténtalo de nuevo.");
             }
         } else {
             hits = memory(key, now, len);
@@ -80,7 +108,7 @@ public class RateLimiter {
      * (solo desarrollo) se hace en dos pasos dentro de la transacción, porque un error de clave duplicada no la aborta.
      */
     private int increment(String key, long start) {
-        String bucket = key.length() > 255 ? key.substring(0, 255) : key;
+        String bucket = bucketOf(key);
         if (postgres) {
             Integer hits = jdbc.queryForObject(
                     "INSERT INTO rate_limits (bucket, window_start, hits) VALUES (?, ?, 1) "
@@ -100,8 +128,35 @@ public class RateLimiter {
         Integer hits = jdbc.queryForObject("SELECT hits FROM rate_limits WHERE bucket = ? AND window_start = ?", Integer.class, bucket, start);
         return hits == null ? 1 : hits;
     }
+    /** Intentos de la ventana anterior (0 si no hubo). */
+    private int previous(String key, long previousStart) {
+        String bucket = bucketOf(key);
+        List<Integer> r = jdbc.queryForList("SELECT hits FROM rate_limits WHERE bucket = ? AND window_start = ?", Integer.class, bucket, previousStart);
+        return r.isEmpty() ? 0 : r.get(0);
+    }
+    /** Lee los contadores antiguos solo durante su TTL de una hora; nunca escribe hashes sin clave. */
+    private int legacyCount(String key, long start) {
+        String legacy = java.util.HexFormat.of().formatHex(sha256(key));
+        List<Integer> r = jdbc.queryForList("SELECT hits FROM rate_limits WHERE bucket = ? AND window_start = ?", Integer.class, legacy, start);
+        return r.isEmpty() ? 0 : r.get(0);
+    }
+    private static byte[] sha256(String key) {
+        try { return java.security.MessageDigest.getInstance("SHA-256").digest(key.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+        catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+    }
+    /** HMAC evita que correos e IP almacenados en la tabla se recuperen mediante un diccionario de candidatos. */
+    public String bucketOf(String key) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(bucketKey, "HmacSHA256"));
+            mac.update("tiza-rate-limit:v1:".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(mac.doFinal(key.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.GeneralSecurityException e) { throw new IllegalStateException(e); }
+    }
+
     private int memory(String key, long now, long len) {
-        return windows.compute(key, (k, old) ->
+        String bucket = bucketOf(key);
+        return windows.compute(bucket, (k, old) ->
                 old == null || now - old.startMillis() >= len ? new Window(now, 1) : new Window(old.startMillis(), old.count() + 1)).count();
     }
 

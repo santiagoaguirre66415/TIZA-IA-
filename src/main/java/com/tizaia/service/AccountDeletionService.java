@@ -57,7 +57,7 @@ public class AccountDeletionService {
 
     @Transactional
     public void delete(Long userId, DeleteAccountRequest req, String ip) {
-        AppUser u = users.findById(userId).filter(AppUser::isEnabled).orElseThrow(() -> new ApiException(401, "Sesión inválida"));
+        AppUser u = users.findByIdForUpdate(userId).filter(AppUser::isEnabled).orElseThrow(() -> new ApiException(401, "Sesión inválida"));
         if (!"ELIMINAR".equalsIgnoreCase(req.confirm().trim())) {
             throw new ApiException(400, "Escribe ELIMINAR para confirmar");
         }
@@ -69,6 +69,9 @@ public class AccountDeletionService {
             if (!encoder.matches(req.password(), u.getPasswordHash())) throw new ApiException(400, "La contraseña no es correcta");
         } else if (u.getOidcSubject() == null) { // solo las cuentas creadas con el proveedor externo no tienen contraseña
             throw new ApiException(400, "Escribe tu contraseña para confirmar");
+        } else if (!u.isTwoFactorEnabled()) {
+            // La antigüedad de una sesión no demuestra que el usuario esté presente: un token reciente también puede ser robado.
+            throw new ApiException(403, "Activa la verificación en dos pasos para confirmar la eliminación de esta cuenta.");
         }
         if (u.isTwoFactorEnabled() && !twoFactor.checkCode(u, req.code() == null ? "" : req.code())) {
             throw new ApiException(400, "El código de verificación no es correcto");

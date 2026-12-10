@@ -68,7 +68,8 @@ public class AttachmentService {
 
     @Transactional
     public AttachmentView upload(Long userId, byte[] data, String originalName) {
-        AppUser user = users.findById(userId).orElseThrow(() -> new ApiException(401, "Sesión inválida"));
+        // Serializa la reserva de espacio por usuario para que cargas simultáneas no excedan la cuota.
+        AppUser user = users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(401, "Sesión inválida"));
         if (!user.planActive()) throw new ApiException(402, "Necesitas un plan activo para adjuntar archivos.");
         if (data == null || data.length == 0) throw new ApiException(400, "El archivo está vacío");
         if (data.length > maxBytes) throw new ApiException(413, "El archivo supera el máximo de " + (maxBytes / 1_000_000) + " MB");

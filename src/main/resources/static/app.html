@@ -20,11 +20,11 @@
 <body>
   <a class="skip" href="#prompt">Saltar a la consulta</a>
   <header class="topbar">
-    <button id="btn-history" class="btn small outline only-mobile" type="button" aria-expanded="false" aria-controls="sidebar">Historial</button>
+    <button id="btn-history" class="btn small outline only-mobile" type="button" aria-label="Mostrar historial de consultas" aria-expanded="false" aria-controls="sidebar"><span class="history-label-full">Historial</span><span class="history-label-short" aria-hidden="true">Casos</span></button>
     <a class="brand" href="/app.html"><img src="/img/icono.png" alt=""> Tiza IA</a>
     <span class="spacer"></span>
     <span id="plan-badge" class="badge hide-mobile">Cargando…</span>
-    <button id="btn-plans" class="btn small" type="button">Planes</button>
+    <button id="btn-plans" class="btn small" type="button" aria-label="Ver planes"><span id="btn-plans-label">Planes</span></button>
     <button id="btn-doc" class="btn small outline hide-mobile" type="button">Generar documento</button>
     <details class="menu" id="account-menu">
       <summary class="btn small outline">Cuenta</summary>
@@ -32,6 +32,7 @@
         <button id="btn-doc-m" class="btn small only-mobile" type="button">Generar documento</button>
         <a id="link-admin" class="btn small" href="/admin.html" hidden>Administración</a>
         <a id="link-sub" class="btn small" href="/cuenta.html">Mi suscripción</a>
+        <button id="btn-accessibility" class="btn small" type="button">Accesibilidad</button>
         <button id="btn-account" class="btn small" type="button">Cambiar contraseña</button>
         <button id="btn-logout" class="btn small" type="button">Salir</button>
       </div>
@@ -58,8 +59,11 @@
       </div>
 
       <section id="onboarding" class="onboarding" aria-labelledby="ob-title" hidden>
-        <h2 id="ob-title">Empieza en tres pasos</h2>
-        <ol>
+        <div class="onboarding-head">
+          <h2 id="ob-title">Primeros pasos</h2>
+          <button id="ob-toggle" class="btn small outline" type="button" aria-expanded="false" aria-controls="ob-steps">Ver los 3 pasos</button>
+        </div>
+        <ol id="ob-steps">
           <li id="ob-verify">
             <span class="ob-mark" aria-hidden="true"></span>
             <div><strong>Verifica tu correo</strong><p>Te enviamos un enlace al registrarte. Revisa también la carpeta de spam.</p></div>
@@ -144,6 +148,30 @@
         <button class="btn" type="submit">Guardar contraseña</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="accessibility-dialog" aria-labelledby="accessibility-title" aria-describedby="accessibility-help">
+    <h2 id="accessibility-title">Accesibilidad</h2>
+    <p id="accessibility-help" class="sub">Ajusta la lectura para este dispositivo. La preferencia se guarda en este navegador.</p>
+    <section class="accessibility-controls" aria-label="Preferencias de lectura">
+      <div class="accessibility-size">
+        <span id="text-size-label" class="accessibility-label">Tamaño del texto</span>
+        <div class="accessibility-size-actions" role="group" aria-labelledby="text-size-label">
+          <button id="text-smaller" class="btn outline" type="button" aria-label="Reducir tamaño del texto">A−</button>
+          <output id="text-size-value" aria-live="polite">Normal</output>
+          <button id="text-larger" class="btn outline" type="button" aria-label="Aumentar tamaño del texto">A+</button>
+        </div>
+      </div>
+      <label class="check accessibility-contrast" for="high-contrast">
+        <input id="high-contrast" type="checkbox">
+        <span><strong>Alto contraste</strong><span class="hint">Usa texto oscuro y fondos claros para distinguir mejor el contenido.</span></span>
+      </label>
+    </section>
+    <p class="hint">La aplicación también respeta la preferencia de movimiento reducido del sistema.</p>
+    <div class="dialog-actions">
+      <button id="accessibility-reset" class="btn outline" type="button">Restablecer</button>
+      <button class="btn" type="button" data-close>Cerrar</button>
+    </div>
   </dialog>
 
   <script type="module" src="/js/app.js"></script>
