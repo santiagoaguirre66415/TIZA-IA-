@@ -25,7 +25,7 @@ jobs:
         env: { TIZA_APP_URL: "${{ inputs.app_url }}" }
       - run: ./gradlew assembleDebug
         working-directory: mobile/android
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: tiza-android-debug, path: mobile/android/app/build/outputs/apk/debug/*.apk }
 
   ios:
